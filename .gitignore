@@ -25,3 +25,6 @@ models_store/*
 .idea/
 .DS_Store
 Thumbs.db
+
+# Docs not meant for the repo
+*.docx
