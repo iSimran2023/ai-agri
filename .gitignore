@@ -28,3 +28,6 @@ Thumbs.db
 
 # Docs not meant for the repo
 *.docx
+
+# Local-only DB migrations (not pushed)
+server/src/database/migrations/*.sql
