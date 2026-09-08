@@ -28,7 +28,7 @@ const ROLES = [
   {
     name: 'admin',
     label: 'Admin',
-    description: 'Full access: manages accounts, crop master data and price records.',
+    description: 'Manages users, crops, markets, and system data.',
     permissions: {
       Users: ['View', 'Create', 'Edit', 'Delete'],
       Crops: ['View', 'Create', 'Edit', 'Delete'],
@@ -41,7 +41,7 @@ const ROLES = [
   {
     name: 'analyst',
     label: 'Analyst',
-    description: 'Reads market data and runs price predictions and advisories.',
+    description: 'Reviews market data and prediction results.',
     permissions: {
       Users: [],
       Crops: ['View'],
@@ -54,7 +54,7 @@ const ROLES = [
   {
     name: 'farmer',
     label: 'Farmer',
-    description: 'Reads market data and runs price predictions and advisories.',
+    description: 'Views market prices, forecasts, and crop advisory.',
     permissions: {
       Users: [],
       Crops: ['View'],
