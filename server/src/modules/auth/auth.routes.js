@@ -1,11 +1,9 @@
 const express = require('express');
 const authController = require('./auth.controller');
-const { validateLogin } = require('./auth.validation');
-const authMiddleware = require('../../middlewares/auth.middleware');
+const authValidation = require('./auth.validation');
 
 const router = express.Router();
 
-router.post('/login', validateLogin, authController.login);
-router.get('/me', authMiddleware, authController.me);
+router.post('/login', authValidation.validateLogin, authController.login);
 
 module.exports = router;

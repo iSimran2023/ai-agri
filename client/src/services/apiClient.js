@@ -7,4 +7,20 @@ const apiClient = axios.create({
   },
 });
 
+apiClient.interceptors.request.use((config) => {
+  const storedSession = localStorage.getItem('agri-predict-session') || sessionStorage.getItem('agri-predict-session');
+
+  if (storedSession) {
+    try {
+      const { token } = JSON.parse(storedSession);
+      if (token) config.headers.Authorization = `Bearer ${token}`;
+    } catch {
+      localStorage.removeItem('agri-predict-session');
+      sessionStorage.removeItem('agri-predict-session');
+    }
+  }
+
+  return config;
+});
+
 export default apiClient;

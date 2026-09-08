@@ -15,6 +15,12 @@ const env = {
     expiresIn: process.env.JWT_EXPIRES_IN || '1d',
   },
   mlServiceUrl: process.env.ML_SERVICE_URL || 'http://localhost:8000',
+  mlServiceTimeoutMs: Number(process.env.ML_SERVICE_TIMEOUT_MS) || 5000,
+  predictionCacheTtlMs: Number(process.env.PREDICTION_CACHE_TTL_MS) || 5 * 60 * 1000,
 };
+
+if (!env.jwt.secret) {
+  throw new Error('JWT_SECRET environment variable is required');
+}
 
 module.exports = env;

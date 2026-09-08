@@ -1,0 +1,166 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================
+// ROLES — lookup table so roles can be added/renamed without
+// touching the User model or app code.
+// ============================================================
+model Role {
+  id          Int      @id @default(autoincrement())
+  name        String   @unique @db.VarChar(30)
+  description String?  @db.VarChar(255)
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  users User[]
+
+  @@map("roles")
+}
+
+// ============================================================
+// USERS — accounts that log in (admin/analyst/farmer).
+// Soft-deleted: predictions/logs reference users, so history
+// must survive account removal.
+// ============================================================
+model User {
+  id           String    @id @default(uuid()) @db.Uuid
+  roleId       Int       @map("role_id")
+  fullName     String    @map("full_name") @db.VarChar(150)
+  email        String    @unique @db.Citext
+  passwordHash String    @map("password_hash")
+  isActive     Boolean   @default(true) @map("is_active")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+  deletedAt    DateTime? @map("deleted_at")
+
+  role        Role         @relation(fields: [roleId], references: [id])
+  predictions Prediction[]
+
+  @@index([roleId])
+  @@map("users")
+}
+
+// ============================================================
+// CROPS — master list that prices/predictions are tracked for.
+// ============================================================
+model Crop {
+  id        Int       @id @default(autoincrement())
+  name      String    @db.VarChar(100)
+  variety   String?   @db.VarChar(100)
+  unit      String    @default("quintal") @db.VarChar(20)
+  isActive  Boolean   @default(true) @map("is_active")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  historicalPrices HistoricalCropPrice[]
+  predictions      Prediction[]
+
+  @@unique([name, variety])
+  @@index([name])
+  @@map("crops")
+}
+
+// ============================================================
+// MARKETS — mandis/regions where crops are traded.
+// ============================================================
+model Market {
+  id        Int       @id @default(autoincrement())
+  name      String    @db.VarChar(150)
+  state     String    @db.VarChar(100)
+  district  String?   @db.VarChar(100)
+  latitude  Decimal?  @db.Decimal(9, 6)
+  longitude Decimal?  @db.Decimal(9, 6)
+  isActive  Boolean   @default(true) @map("is_active")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  historicalPrices HistoricalCropPrice[]
+  predictions      Prediction[]
+
+  @@unique([name, state, district])
+  @@index([state])
+  @@map("markets")
+}
+
+// ============================================================
+// HISTORICAL CROP PRICES — actual observed prices per
+// crop/market/day; the model's training and comparison data.
+// No soft delete: immutable historical record, not user-owned state.
+// min <= modal <= max is enforced via a raw CHECK added in a
+// migration (Prisma has no native multi-column CHECK support).
+// ============================================================
+model HistoricalCropPrice {
+  id         BigInt   @id @default(autoincrement())
+  cropId     Int      @map("crop_id")
+  marketId   Int      @map("market_id")
+  priceDate  DateTime @map("price_date") @db.Date
+  minPrice   Decimal  @map("min_price") @db.Decimal(12, 2)
+  maxPrice   Decimal  @map("max_price") @db.Decimal(12, 2)
+  modalPrice Decimal  @map("modal_price") @db.Decimal(12, 2)
+  source     String?  @db.VarChar(100)
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  crop   Crop   @relation(fields: [cropId], references: [id])
+  market Market @relation(fields: [marketId], references: [id])
+
+  @@unique([cropId, marketId, priceDate])
+  @@index([cropId, marketId, priceDate(sort: Desc)])
+  @@index([priceDate])
+  @@map("historical_crop_prices")
+}
+
+// ============================================================
+// PREDICTIONS — model-generated forecasts per crop/market/date.
+// Kept separate from historical prices: different lifecycle
+// (versioned by model, compared against actuals later).
+// ============================================================
+model Prediction {
+  id               String   @id @default(uuid()) @db.Uuid
+  cropId           Int      @map("crop_id")
+  marketId         Int      @map("market_id")
+  requestedBy      String?  @map("requested_by") @db.Uuid
+  targetDate       DateTime @map("target_date") @db.Date
+  predictedPrice   Decimal  @map("predicted_price") @db.Decimal(12, 2)
+  confidenceScore  Decimal? @map("confidence_score") @db.Decimal(5, 4)
+  modelVersion     String   @map("model_version") @db.VarChar(50)
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  crop      Crop            @relation(fields: [cropId], references: [id])
+  market    Market          @relation(fields: [marketId], references: [id])
+  requester User?           @relation(fields: [requestedBy], references: [id], onDelete: SetNull)
+  logs      PredictionLog[]
+
+  @@index([cropId, marketId, targetDate(sort: Desc)])
+  @@index([requestedBy])
+  @@map("predictions")
+}
+
+// ============================================================
+// PREDICTION LOGS — append-only audit trail of each prediction
+// request/response, kept separate so debug data doesn't bloat
+// the core predictions table. Deleted with its parent prediction.
+// ============================================================
+model PredictionLog {
+  id               BigInt   @id @default(autoincrement())
+  predictionId     String?  @map("prediction_id") @db.Uuid
+  requestPayload   Json?    @map("request_payload")
+  responsePayload  Json?    @map("response_payload")
+  status           String   @db.VarChar(20) // success | failure | timeout — enforced via CHECK in migration
+  errorMessage     String?  @map("error_message")
+  latencyMs        Int?     @map("latency_ms")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  prediction Prediction? @relation(fields: [predictionId], references: [id], onDelete: Cascade)
+
+  @@index([predictionId])
+  @@index([status])
+  @@index([createdAt(sort: Desc)])
+  @@map("prediction_logs")
+}

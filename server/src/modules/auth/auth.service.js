@@ -1,28 +1,38 @@
-const authRepository = require('./auth.repository');
-const { comparePassword } = require('../../utils/password.util');
-const { signToken } = require('../../utils/jwt.util');
+const jwt = require('jsonwebtoken');
+const env = require('../../config/env');
 const AppError = require('../../utils/AppError');
+const passwordUtil = require('../../utils/password.util');
+const authRepository = require('./auth.repository');
 
-const ADMIN_ROLE = 'admin';
+const authService = {
+  login: async (email, password) => {
+    const user = await authRepository.findActiveUserByEmail(email);
 
-async function loginAdmin(email, password) {
-  const user = await authRepository.findUserByEmail(email);
+    if (!user || !user.is_active) {
+      throw new AppError('Invalid email or password', 401, 'InvalidCredentials');
+    }
 
-  if (!user || !user.is_active || user.role_name !== ADMIN_ROLE) {
-    throw new AppError('Invalid email or password', 401, 'AuthenticationError');
-  }
+    const passwordMatches = await passwordUtil.compare(password, user.password_hash);
+    if (!passwordMatches) {
+      throw new AppError('Invalid email or password', 401, 'InvalidCredentials');
+    }
 
-  const passwordMatches = await comparePassword(password, user.password_hash);
-  if (!passwordMatches) {
-    throw new AppError('Invalid email or password', 401, 'AuthenticationError');
-  }
+    const token = jwt.sign(
+      { sub: user.id, role: user.role },
+      env.jwt.secret,
+      { expiresIn: env.jwt.expiresIn }
+    );
 
-  const token = signToken({ sub: user.id, role: user.role_name });
+    return {
+      token,
+      user: {
+        id: user.id,
+        fullName: user.full_name,
+        email: user.email,
+        role: user.role,
+      },
+    };
+  },
+};
 
-  return {
-    token,
-    user: { id: user.id, name: user.name, email: user.email, role: user.role_name },
-  };
-}
-
-module.exports = { loginAdmin };
+module.exports = authService;

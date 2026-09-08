@@ -1,0 +1,7 @@
+{
+  "name": "ai-agri",
+  "private": true,
+  "scripts": {
+    "dev": "pnpm --parallel -r dev"
+  }
+}

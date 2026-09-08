@@ -26,7 +26,10 @@ models_store/*
 .DS_Store
 Thumbs.db
 
-# Docs not meant for the repo
+# Local-only assets
+server/prisma/seed.js
+server/src/tests/
+ml-service/tests/
 *.docx
 
 # Local-only DB migrations (not pushed)

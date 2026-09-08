@@ -1,21 +1,17 @@
 const authService = require('./auth.service');
 
-async function login(req, res, next) {
-  try {
+const authController = {
+  login: async (req, res) => {
     const { email, password } = req.body;
-    const result = await authService.loginAdmin(email, password);
-    res.json({ success: true, data: result, error: null, message: 'Login successful' });
-  } catch (err) {
-    next(err);
-  }
-}
+    const result = await authService.login(email, password);
 
-async function me(req, res, next) {
-  try {
-    res.json({ success: true, data: { user: req.user }, error: null, message: 'Authenticated user' });
-  } catch (err) {
-    next(err);
-  }
-}
+    res.json({
+      success: true,
+      data: result,
+      error: null,
+      message: 'Login successful',
+    });
+  },
+};
 
-module.exports = { login, me };
+module.exports = authController;
