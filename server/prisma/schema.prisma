@@ -28,7 +28,7 @@ model Role {
 // must survive account removal.
 // ============================================================
 model User {
-  id           String    @id @default(uuid()) @db.Uuid
+  id           Int       @id @default(autoincrement())
   roleId       Int       @map("role_id")
   fullName     String    @map("full_name") @db.VarChar(150)
   email        String    @unique @db.Citext
@@ -125,7 +125,7 @@ model Prediction {
   id               String   @id @default(uuid()) @db.Uuid
   cropId           Int      @map("crop_id")
   marketId         Int      @map("market_id")
-  requestedBy      String?  @map("requested_by") @db.Uuid
+  requestedBy      Int?     @map("requested_by")
   targetDate       DateTime @map("target_date") @db.Date
   predictedPrice   Decimal  @map("predicted_price") @db.Decimal(12, 2)
   confidenceScore  Decimal? @map("confidence_score") @db.Decimal(5, 4)

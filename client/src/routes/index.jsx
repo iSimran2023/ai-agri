@@ -1,11 +1,11 @@
 import { createBrowserRouter } from "react-router-dom";
 import PageShell from "../components/layout/PageShell";
+import RequireAuth from "../components/auth/RequireAuth";
 import Dashboard from "../pages/dashboard";
 import PricePrediction from "../pages/price-prediction";
 import PredictionHistory from "../pages/prediction-history";
 import MarketTrends from "../pages/market-trends";
 import Trends from "../pages/trends";
-import CropAdvisory from "../pages/crop-advisory";
 import Login from "../pages/auth/Login";
 import Register from "../pages/auth/Register";
 import Admin from "../pages/admin";
@@ -15,9 +15,14 @@ import Crops from "../pages/crops";
 import CropDetails from "../pages/crops/details";
 import Prices from "../pages/prices";
 import Reports from "../pages/reports";
+import Profile from "../pages/profile";
 import NotFound from "../pages/NotFound";
 
-const withShell = (element) => <PageShell>{element}</PageShell>;
+const withShell = (element, { role } = {}) => (
+  <PageShell>
+    <RequireAuth role={role}>{element}</RequireAuth>
+  </PageShell>
+);
 
 const router = createBrowserRouter([
   { path: "/", element: withShell(<Dashboard />) },
@@ -30,10 +35,10 @@ const router = createBrowserRouter([
   { path: "/predictions/history", element: withShell(<PredictionHistory />) },
   { path: "/markets", element: withShell(<MarketTrends />) },
   { path: "/trends", element: withShell(<Trends />) },
-  { path: "/advisory", element: withShell(<CropAdvisory />) },
-  { path: "/admin", element: withShell(<Admin />) },
-  { path: "/admin/users", element: withShell(<AdminUsers />) },
-  { path: "/admin/roles", element: withShell(<AdminRoles />) },
+  { path: "/admin", element: withShell(<Admin />, { role: "admin" }) },
+  { path: "/admin/users", element: withShell(<AdminUsers />, { role: "admin" }) },
+  { path: "/admin/roles", element: withShell(<AdminRoles />, { role: "admin" }) },
+  { path: "/profile", element: withShell(<Profile />) },
   { path: "/login", element: <Login /> },
   { path: "/register", element: <Register /> },
   { path: "*", element: <NotFound /> },

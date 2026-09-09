@@ -29,9 +29,11 @@ import DataTable from "../../components/common/DataTable";
 import EmptyState from "../../components/common/EmptyState";
 import ErrorState from "../../components/common/ErrorState";
 import MarketForm from "../../components/forms/MarketForm";
+import authService from "../../services/authService";
 import marketsService from "../../services/marketsService";
 
 function MarketTrends() {
+  const isAdmin = authService.getSession()?.user?.role === "admin";
   const [markets, setMarkets] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -81,6 +83,15 @@ function MarketTrends() {
     setFormMode("edit");
     setFormOpen(true);
   };
+
+  const editFormValue = selectedMarket
+    ? {
+        name: selectedMarket.name,
+        state: selectedMarket.state,
+        district: selectedMarket.district || "",
+        isActive: selectedMarket.is_active,
+      }
+    : null;
 
   const handleSave = async (form) => {
     setSubmitting(true);
@@ -136,11 +147,11 @@ function MarketTrends() {
     () =>
       markets.filter((market) => {
         const haystack =
-          `${market.name} ${market.location} ${market.province} ${market.district}`.toLowerCase();
+          `${market.name} ${market.state} ${market.district || ""}`.toLowerCase();
         return (
           haystack.includes(search.toLowerCase()) &&
           (status === "all" ||
-            (status === "active" ? market.isActive : !market.isActive))
+            (status === "active" ? market.is_active : !market.is_active))
         );
       }),
     [markets, search, status],
@@ -154,17 +165,16 @@ function MarketTrends() {
         <Typography fontWeight={700}>{market.name}</Typography>
       ),
     },
-    { key: "location", label: "Location" },
-    { key: "province", label: "Province" },
-    { key: "district", label: "District" },
+    { key: "state", label: "State" },
+    { key: "district", label: "District", render: (market) => market.district || "-" },
     {
       key: "status",
       label: "Status",
       render: (market) => (
         <Chip
           size="small"
-          label={market.isActive ? "Active" : "Inactive"}
-          color={market.isActive ? "success" : "default"}
+          label={market.is_active ? "Active" : "Inactive"}
+          color={market.is_active ? "success" : "default"}
           variant="outlined"
         />
       ),
@@ -183,25 +193,29 @@ function MarketTrends() {
               <VisibilityOutlinedIcon fontSize="small" />
             </IconButton>
           </Tooltip>
-          <Tooltip title="Edit">
-            <IconButton
-              onClick={() => openEdit(market)}
-              aria-label={`Edit ${market.name}`}
-              size="small"
-            >
-              <EditOutlinedIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
-          <Tooltip title="Delete">
-            <IconButton
-              onClick={() => setDeleteTarget(market)}
-              aria-label={`Delete ${market.name}`}
-              size="small"
-              color="error"
-            >
-              <DeleteOutlineIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
+          {isAdmin && (
+            <Tooltip title="Edit">
+              <IconButton
+                onClick={() => openEdit(market)}
+                aria-label={`Edit ${market.name}`}
+                size="small"
+              >
+                <EditOutlinedIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          )}
+          {isAdmin && (
+            <Tooltip title="Delete">
+              <IconButton
+                onClick={() => setDeleteTarget(market)}
+                aria-label={`Delete ${market.name}`}
+                size="small"
+                color="error"
+              >
+                <DeleteOutlineIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          )}
         </Stack>
       ),
     },
@@ -241,14 +255,16 @@ function MarketTrends() {
             Manage agricultural markets and locations used for price monitoring.
           </Typography>
         </Box>
-        <Button
-          onClick={openCreate}
-          variant="contained"
-          startIcon={<AddIcon />}
-          sx={{ textTransform: "none", fontWeight: 700, borderRadius: 2 }}
-        >
-          Add Market
-        </Button>
+        {isAdmin && (
+          <Button
+            onClick={openCreate}
+            variant="contained"
+            startIcon={<AddIcon />}
+            sx={{ textTransform: "none", fontWeight: 700, borderRadius: 2 }}
+          >
+            Add Market
+          </Button>
+        )}
       </Box>
 
       {error ? (
@@ -257,16 +273,22 @@ function MarketTrends() {
         <EmptyState
           icon={LocationOnOutlinedIcon}
           title="No markets added yet"
-          description="Add a market location to organize price monitoring by region."
+          description={
+            isAdmin
+              ? "Add a market location to organize price monitoring by region."
+              : "No markets have been added yet. Check back once an administrator adds one."
+          }
           action={
-            <Button
-              onClick={openCreate}
-              variant="contained"
-              startIcon={<AddIcon />}
-              sx={{ textTransform: "none" }}
-            >
-              Add Market
-            </Button>
+            isAdmin && (
+              <Button
+                onClick={openCreate}
+                variant="contained"
+                startIcon={<AddIcon />}
+                sx={{ textTransform: "none" }}
+              >
+                Add Market
+              </Button>
+            )
           }
         />
       ) : (
@@ -345,7 +367,7 @@ function MarketTrends() {
       <MarketForm
         open={formOpen}
         mode={formMode}
-        initialValue={selectedMarket}
+        initialValue={editFormValue}
         submitting={submitting}
         onClose={() => setFormOpen(false)}
         onSubmit={handleSave}
@@ -370,15 +392,15 @@ function MarketTrends() {
             <Stack spacing={2}>
               <Stack direction="row" spacing={1} alignItems="center">
                 <LocationOnOutlinedIcon color="primary" />
-                <Typography>{viewTarget.location}</Typography>
+                <Typography>{viewTarget.state}{viewTarget.district ? `, ${viewTarget.district}` : ''}</Typography>
               </Stack>
               <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
                 <Box>
                   <Typography variant="caption" color="text.secondary">
-                    Province
+                    State
                   </Typography>
                   <Typography fontWeight={700}>
-                    {viewTarget.province}
+                    {viewTarget.state}
                   </Typography>
                 </Box>
                 <Box>
@@ -386,7 +408,7 @@ function MarketTrends() {
                     District
                   </Typography>
                   <Typography fontWeight={700}>
-                    {viewTarget.district}
+                    {viewTarget.district || "-"}
                   </Typography>
                 </Box>
                 <Box>
@@ -395,16 +417,11 @@ function MarketTrends() {
                   </Typography>
                   <Chip
                     size="small"
-                    label={viewTarget.isActive ? "Active" : "Inactive"}
-                    color={viewTarget.isActive ? "success" : "default"}
+                    label={viewTarget.is_active ? "Active" : "Inactive"}
+                    color={viewTarget.is_active ? "success" : "default"}
                   />
                 </Box>
               </Stack>
-              {viewTarget.description && (
-                <Typography color="text.secondary">
-                  {viewTarget.description}
-                </Typography>
-              )}
             </Stack>
           )}
         </DialogContent>

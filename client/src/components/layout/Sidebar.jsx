@@ -9,11 +9,11 @@ import ListItemText from '@mui/material/ListItemText';
 import DashboardIcon from '@mui/icons-material/Dashboard';
 import TrendingUpIcon from '@mui/icons-material/TrendingUp';
 import StorefrontIcon from '@mui/icons-material/Storefront';
-import SpaIcon from '@mui/icons-material/Spa';
 import AdminPanelSettingsIcon from '@mui/icons-material/AdminPanelSettings';
 import AgricultureIcon from '@mui/icons-material/Agriculture';
 import ReceiptLongIcon from '@mui/icons-material/ReceiptLong';
 import AssessmentOutlinedIcon from '@mui/icons-material/AssessmentOutlined';
+import authService from '../../services/authService';
 
 export const drawerWidth = 240;
 
@@ -26,20 +26,21 @@ const navItems = [
   { label: 'Market Trends', path: '/trends', icon: TrendingUpIcon },
   { label: 'Price Records', path: '/prices', icon: ReceiptLongIcon },
   { label: 'Reports', path: '/reports', icon: AssessmentOutlinedIcon },
-  { label: 'User Management', path: '/admin/users', icon: AdminPanelSettingsIcon },
-  { label: 'Roles & Permissions', path: '/admin/roles', icon: AdminPanelSettingsIcon },
-  { label: 'Crop Advisory', path: '/advisory', icon: SpaIcon },
-  { label: 'Admin', path: '/admin', icon: AdminPanelSettingsIcon },
+  { label: 'Admin', path: '/admin', icon: AdminPanelSettingsIcon, adminOnly: true },
+  { label: 'User Management', path: '/admin/users', icon: AdminPanelSettingsIcon, adminOnly: true },
+  { label: 'Roles & Permissions', path: '/admin/roles', icon: AdminPanelSettingsIcon, adminOnly: true },
 ];
 
 function SidebarContent() {
   const location = useLocation();
+  const isAdmin = authService.getSession()?.user?.role === 'admin';
+  const visibleItems = navItems.filter((item) => !item.adminOnly || isAdmin);
 
   return (
     <>
       <Toolbar />
       <List>
-        {navItems.map(({ label, path, icon: Icon }) => (
+        {visibleItems.map(({ label, path, icon: Icon }) => (
           <ListItem key={path} disablePadding>
             <ListItemButton component={Link} to={path} selected={location.pathname === path}>
               <ListItemIcon>
