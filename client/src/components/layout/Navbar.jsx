@@ -14,7 +14,6 @@ import LogoutOutlinedIcon from '@mui/icons-material/LogoutOutlined';
 import MenuIcon from '@mui/icons-material/Menu';
 import PersonOutlineIcon from '@mui/icons-material/PersonOutlineOutlined';
 import authService from '../../services/authService';
-import { drawerWidth } from './Sidebar';
 
 const initials = (name) => (name || '')
   .split(' ')
@@ -38,10 +37,7 @@ function Navbar({ onMenuClick }) {
     <AppBar
       position="fixed"
       color="primary"
-      sx={{
-        width: { sm: `calc(100% - ${drawerWidth}px)` },
-        ml: { sm: `${drawerWidth}px` },
-      }}
+      sx={{ zIndex: (theme) => theme.zIndex.drawer + 1 }}
     >
       <Toolbar>
         <IconButton
@@ -53,7 +49,7 @@ function Navbar({ onMenuClick }) {
           <MenuIcon />
         </IconButton>
         <Typography variant="h6" component="div" sx={{ flexGrow: 1 }}>
-          AgriPredict
+          AgriPredict &amp; Decision Support
         </Typography>
         {session?.user && (
           <>

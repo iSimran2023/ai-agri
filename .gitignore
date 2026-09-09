@@ -1,36 +1,4 @@
-# Dependencies
 node_modules/
 venv/
 __pycache__/
 *.pyc
-
-# Env files
-.env
-.env.local
-
-# Build output
-dist/
-build/
-
-# Logs
-*.log
-npm-debug.log*
-
-# ML artifacts
-models_store/*
-!models_store/.gitkeep
-
-# Editor/OS
-.vscode/
-.idea/
-.DS_Store
-Thumbs.db
-
-# Local-only assets
-server/prisma/seed.js
-server/src/tests/
-ml-service/tests/
-*.docx
-
-# Local-only DB migrations (not pushed)
-server/src/database/migrations/*.sql
