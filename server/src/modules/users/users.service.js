@@ -44,7 +44,7 @@ const usersService = {
     }
   },
   update: async (id, data, requesterId) => {
-    if (id === requesterId && data.isActive === false)
+    if (String(id) === String(requesterId) && data.isActive === false)
       throw new AppError(
         "You cannot deactivate your own account",
         400,
@@ -68,7 +68,7 @@ const usersService = {
     }
   },
   remove: async (id, requesterId) => {
-    if (id === requesterId)
+    if (String(id) === String(requesterId))
       throw new AppError(
         "You cannot delete your own account",
         400,

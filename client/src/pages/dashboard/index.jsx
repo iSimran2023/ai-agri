@@ -187,7 +187,7 @@ function Dashboard() {
     const rangeStart = dateRange === 'all' ? 0 : latestDate - Number(dateRange) * 24 * 60 * 60 * 1000;
     const byDate = new Map();
     matching.forEach((price) => {
-      const date = getValue(price, 'price_date');
+      const date = String(getValue(price, 'price_date')).slice(0, 10);
       const values = byDate.get(date) || [];
       values.push(Number(getValue(price, 'modal_price')));
       byDate.set(date, values);
@@ -200,7 +200,7 @@ function Dashboard() {
 
   useEffect(() => {
     let cancelled = false;
-    if (!chartCropId) return undefined;
+    if (!chartCropId) { setForecastLoading(false); return undefined; }
     predictionsService.predict(chartCropId, { marketId: chartMarketId, horizon: 7 })
       .then((result) => { if (!cancelled) { setForecast(result); setForecastError(''); } })
       .catch((requestError) => { if (!cancelled) setForecastError(requestError.response?.data?.message || 'Forecast unavailable for this selection.'); })
@@ -211,7 +211,7 @@ function Dashboard() {
   useEffect(() => {
     let cancelled = false;
     const pairs = latestByPair.slice(0, 4);
-    if (!pairs.length) return undefined;
+    if (!pairs.length) { setRecommendationLoading(false); return undefined; }
     Promise.allSettled(pairs.map((price) => predictionsService.advise(getValue(price, 'crop_id'), { marketId: getValue(price, 'market_id'), horizon: 7 })))
       .then((results) => {
         if (cancelled) return;
@@ -244,7 +244,14 @@ function Dashboard() {
   const forecastDate = activeForecast?.forecast_date;
   const chartDates = forecastDate && !historicalDates.includes(forecastDate) ? [...historicalDates, forecastDate] : historicalDates;
   const historicalSeries = chartDates.map((date) => historicalDates.includes(date) ? chartPrices.find((point) => point.date === date)?.value : null);
-  const forecastSeries = chartDates.map((date) => date === forecastDate ? Number(activeForecast.predicted_price) : null);
+  const lastHistoricalDate = historicalDates[historicalDates.length - 1];
+  const forecastSeries = chartDates.map((date) => {
+    if (date === forecastDate) return Number(activeForecast.predicted_price);
+    if (forecastDate && date === lastHistoricalDate) return chartPrices[chartPrices.length - 1].value;
+    return null;
+  });
+
+  const currentPage = Math.min(page, Math.max(Math.ceil(filteredRows.length / rowsPerPage) - 1, 0));
 
   if (loading) return <DashboardLoading />;
   if (error) return <Alert severity="error">{error}</Alert>;
@@ -264,7 +271,7 @@ function Dashboard() {
         <Grid size={{ xs: 12, sm: 6, lg: 3 }}><StatCard label="Total Crops" value={crops.length} icon={ForestOutlinedIcon} color="primary.main" /></Grid>
         <Grid size={{ xs: 12, sm: 6, lg: 3 }}><StatCard label="Active Markets" value={activeMarkets} icon={StorefrontOutlinedIcon} color="secondary.main" /></Grid>
         <Grid size={{ xs: 12, sm: 6, lg: 3 }}><StatCard label="Latest Price Records" value={priceTotal} icon={AssessmentOutlinedIcon} color="info.main" /></Grid>
-        <Grid size={{ xs: 12, sm: 6, lg: 3 }}><StatCard label="Predictions Generated" value={recommendations.length || '-'} icon={InsightsOutlinedIcon} color="success.main" /></Grid>
+        <Grid size={{ xs: 12, sm: 6, lg: 3 }}><StatCard label="Live Recommendations" value={recommendations.length || '-'} icon={InsightsOutlinedIcon} color="success.main" /></Grid>
       </Grid>
 
       <Grid container spacing={3} alignItems="stretch">
@@ -276,7 +283,7 @@ function Dashboard() {
               <Grid size={{ xs: 12, sm: 4 }}><FormControl fullWidth size="small"><InputLabel id="chart-market-label">Market</InputLabel><Select labelId="chart-market-label" label="Market" value={selectedMarket} onChange={(event) => setSelectedMarket(event.target.value)}><MenuItem value={ALL}>All observed markets</MenuItem>{marketOptions.map((marketId) => <MenuItem key={marketId} value={String(marketId)}>{marketLabel(marketId)}</MenuItem>)}</Select></FormControl></Grid>
               <Grid size={{ xs: 12, sm: 4 }}><FormControl fullWidth size="small"><InputLabel id="date-range-label">Date range</InputLabel><Select labelId="date-range-label" label="Date range" value={dateRange} onChange={(event) => setDateRange(event.target.value)}><MenuItem value="7">Last 7 days</MenuItem><MenuItem value="30">Last 30 days</MenuItem><MenuItem value="90">Last 90 days</MenuItem><MenuItem value="all">All available</MenuItem></Select></FormControl></Grid>
             </Grid>
-            {forecastBusy ? <Box sx={{ height: 330, display: 'grid', placeItems: 'center' }}><CircularProgress size={30} /></Box> : chartPrices.length ? <LineChart height={330} margin={{ left: 62, right: 20, top: 15, bottom: 45 }} xAxis={[{ data: chartDates, scaleType: 'point', tickLabelStyle: { fontSize: 11, angle: -35, textAnchor: 'end' } }]} yAxis={[{ valueFormatter: (value) => `Rs. ${Number(value).toFixed(0)}` }]} series={[{ data: historicalSeries, label: 'Historical price', color: '#2e7d32', curve: 'linear' }, ...(activeForecast ? [{ data: forecastSeries, label: 'Forecast price', color: '#f9a825', curve: 'linear', showMark: true }] : [])]} slotProps={{ legend: { direction: 'row', position: { vertical: 'bottom', horizontal: 'middle' } } }} /> : <Box sx={{ height: 330, display: 'grid', placeItems: 'center', textAlign: 'center', px: 3 }}><Stack alignItems="center" spacing={1}><InsightsOutlinedIcon color="disabled" sx={{ fontSize: 42 }} /><Typography fontWeight={700}>No price history for this selection</Typography><Typography color="text.secondary" variant="body2">Choose another crop or market, or add price records to begin analysis.</Typography></Stack></Box>}
+            {forecastBusy ? <Box sx={{ height: 330, display: 'grid', placeItems: 'center' }}><CircularProgress size={30} /></Box> : chartPrices.length ? <LineChart height={330} margin={{ left: 62, right: 20, top: 15, bottom: 45 }} xAxis={[{ data: chartDates, scaleType: 'point', valueFormatter: formatDate, tickLabelStyle: { fontSize: 11, angle: -35, textAnchor: 'end' } }]} yAxis={[{ valueFormatter: (value) => `Rs. ${Number(value).toFixed(0)}` }]} series={[{ data: historicalSeries, label: 'Historical price', color: '#2e7d32', curve: 'linear' }, ...(activeForecast ? [{ data: forecastSeries, label: 'Forecast price', color: '#f9a825', curve: 'linear', showMark: true }] : [])]} slotProps={{ legend: { direction: 'row', position: { vertical: 'bottom', horizontal: 'middle' } } }} /> : <Box sx={{ height: 330, display: 'grid', placeItems: 'center', textAlign: 'center', px: 3 }}><Stack alignItems="center" spacing={1}><InsightsOutlinedIcon color="disabled" sx={{ fontSize: 42 }} /><Typography fontWeight={700}>No price history for this selection</Typography><Typography color="text.secondary" variant="body2">Choose another crop or market, or add price records to begin analysis.</Typography></Stack></Box>}
             {forecastError && !forecastLoading && <Alert severity="info" sx={{ mt: 1 }}>{forecastError}</Alert>}
           </Paper>
         </Grid>
@@ -296,8 +303,8 @@ function Dashboard() {
           <FormControl size="small" sx={{ minWidth: 180 }}><InputLabel id="table-crop-label">Crop</InputLabel><Select labelId="table-crop-label" label="Crop" value={tableCrop} onChange={(event) => { setTableCrop(event.target.value); setPage(0); }}><MenuItem value={ALL}>All crops</MenuItem>{cropOptionsWithPrices.map((crop) => <MenuItem key={crop.id} value={String(crop.id)}>{cropLabel(crop)}</MenuItem>)}</Select></FormControl>
           <FormControl size="small" sx={{ minWidth: 180 }}><InputLabel id="table-market-label">Market</InputLabel><Select labelId="table-market-label" label="Market" value={tableMarket} onChange={(event) => { setTableMarket(event.target.value); setPage(0); }}><MenuItem value={ALL}>All markets</MenuItem>{marketOptions.map((marketId) => <MenuItem key={marketId} value={String(marketId)}>{marketLabel(marketId)}</MenuItem>)}</Select></FormControl>
         </Stack>
-        <TableContainer sx={{ maxHeight: 460 }}><Table stickyHeader size="small" aria-label="Latest market prices"><TableHead><TableRow><TableCell>Crop</TableCell><TableCell>Market</TableCell><TableCell>Date</TableCell><TableCell align="right">Price</TableCell><TableCell>Unit</TableCell><TableCell>Trend</TableCell></TableRow></TableHead><TableBody>{filteredRows.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage).map((price) => { const trend = getTrend(price, prices); const crop = crops.find((item) => item.id === getValue(price, 'crop_id')); return <TableRow hover key={getValue(price, 'id')}><TableCell>{cropNameById[getValue(price, 'crop_id')] || `Crop #${getValue(price, 'crop_id')}`}</TableCell><TableCell>{marketLabel(getValue(price, 'market_id'))}</TableCell><TableCell>{formatDate(getValue(price, 'price_date'))}</TableCell><TableCell align="right" sx={{ fontWeight: 700 }}>{formatPrice(getValue(price, 'modal_price'))}</TableCell><TableCell>{crop?.unit || 'quintal'}</TableCell><TableCell><TrendChip trend={trend} /></TableCell></TableRow>; })}{!filteredRows.length && <TableRow><TableCell colSpan={6}><Box sx={{ py: 5, textAlign: 'center' }}><FilterAltOutlinedIcon color="disabled" /><Typography color="text.secondary">No market records match these filters.</Typography></Box></TableCell></TableRow>}</TableBody></Table></TableContainer>
-        <TablePagination component="div" count={filteredRows.length} page={Math.min(page, Math.max(Math.ceil(filteredRows.length / rowsPerPage) - 1, 0))} onPageChange={(_, nextPage) => setPage(nextPage)} rowsPerPage={rowsPerPage} onRowsPerPageChange={(event) => { setRowsPerPage(Number(event.target.value)); setPage(0); }} rowsPerPageOptions={[8, 16, 32]} labelRowsPerPage="Rows" />
+        <TableContainer sx={{ maxHeight: 460 }}><Table stickyHeader size="small" aria-label="Latest market prices"><TableHead><TableRow><TableCell>Crop</TableCell><TableCell>Market</TableCell><TableCell>Date</TableCell><TableCell align="right">Price</TableCell><TableCell>Unit</TableCell><TableCell>Trend</TableCell></TableRow></TableHead><TableBody>{filteredRows.slice(currentPage * rowsPerPage, currentPage * rowsPerPage + rowsPerPage).map((price) => { const trend = getTrend(price, prices); const crop = crops.find((item) => item.id === getValue(price, 'crop_id')); return <TableRow hover key={getValue(price, 'id')}><TableCell>{cropNameById[getValue(price, 'crop_id')] || `Crop #${getValue(price, 'crop_id')}`}</TableCell><TableCell>{marketLabel(getValue(price, 'market_id'))}</TableCell><TableCell>{formatDate(getValue(price, 'price_date'))}</TableCell><TableCell align="right" sx={{ fontWeight: 700 }}>{formatPrice(getValue(price, 'modal_price'))}</TableCell><TableCell>{crop?.unit || 'quintal'}</TableCell><TableCell><TrendChip trend={trend} /></TableCell></TableRow>; })}{!filteredRows.length && <TableRow><TableCell colSpan={6}><Box sx={{ py: 5, textAlign: 'center' }}><FilterAltOutlinedIcon color="disabled" /><Typography color="text.secondary">No market records match these filters.</Typography></Box></TableCell></TableRow>}</TableBody></Table></TableContainer>
+        <TablePagination component="div" count={filteredRows.length} page={currentPage} onPageChange={(_, nextPage) => setPage(nextPage)} rowsPerPage={rowsPerPage} onRowsPerPageChange={(event) => { setRowsPerPage(Number(event.target.value)); setPage(0); }} rowsPerPageOptions={[8, 16, 32]} labelRowsPerPage="Rows" />
       </Paper>
 
       <Paper sx={{ p: { xs: 2, md: 3 }, border: '1px solid', borderColor: 'divider' }}>

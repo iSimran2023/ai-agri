@@ -174,7 +174,7 @@ function PredictionPage() {
       </>}
 
       <Divider />
-      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems={{ sm: 'center' }}><Tooltip title="Prediction history API is not available yet"><span><Button disabled startIcon={<LockOutlinedIcon />} sx={{ textTransform: 'none' }}>Save Prediction</Button></span></Tooltip><Tooltip title="Prediction history API is not available yet"><span><Button disabled startIcon={<HistoryOutlinedIcon />} sx={{ textTransform: 'none' }}>View Prediction History</Button></span></Tooltip><Tooltip title="Report API is not available yet"><span><Button disabled startIcon={<AssessmentOutlinedIcon />} sx={{ textTransform: 'none' }}>Generate Report</Button></span></Tooltip><Button component={Link} to="/dashboard" variant="text" endIcon={<ArrowForwardIcon />} sx={{ textTransform: 'none', ml: { sm: 'auto' } }}>Back to Dashboard</Button></Stack>
+      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems={{ sm: 'center' }}><Tooltip title="Saving individual predictions is not supported by the API yet"><span><Button disabled startIcon={<LockOutlinedIcon />} sx={{ textTransform: 'none' }}>Save Prediction</Button></span></Tooltip><Button component={Link} to="/predictions/history" startIcon={<HistoryOutlinedIcon />} sx={{ textTransform: 'none' }}>View Prediction History</Button><Button component={Link} to="/reports" startIcon={<AssessmentOutlinedIcon />} sx={{ textTransform: 'none' }}>Generate Report</Button><Button component={Link} to="/dashboard" variant="text" endIcon={<ArrowForwardIcon />} sx={{ textTransform: 'none', ml: { sm: 'auto' } }}>Back to Dashboard</Button></Stack>
     </Stack>
   );
 }
