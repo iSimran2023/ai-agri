@@ -3,8 +3,8 @@ const pool = require('../../config/db');
 const cropsRepository = {
   create: async ({ name, variety, unit }) => {
     const { rows } = await pool.query(
-      `INSERT INTO crops (name, variety, unit)
-       VALUES ($1, $2, COALESCE($3, 'quintal'))
+      `INSERT INTO crops (name, variety, unit, updated_at)
+       VALUES ($1, $2, COALESCE($3, 'quintal'), now())
        RETURNING *`,
       [name, variety || null, unit || null]
     );

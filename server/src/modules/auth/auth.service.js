@@ -33,6 +33,32 @@ const authService = {
       },
     };
   },
+
+  me: async (userId) => {
+    const user = await authRepository.findProfileById(userId);
+    if (!user) throw new AppError('User not found', 404, 'NotFound');
+
+    return {
+      id: user.id,
+      fullName: user.full_name,
+      email: user.email,
+      role: user.role,
+      isActive: user.is_active,
+      createdAt: user.created_at,
+    };
+  },
+
+  changePassword: async (userId, currentPassword, newPassword) => {
+    const user = await authRepository.findPasswordHashById(userId);
+    if (!user) throw new AppError('User not found', 404, 'NotFound');
+
+    const passwordMatches = await passwordUtil.compare(currentPassword, user.password_hash);
+    if (!passwordMatches) {
+      throw new AppError('Current password is incorrect', 400, 'ValidationError');
+    }
+
+    await authRepository.updatePasswordHash(userId, await passwordUtil.hash(newPassword));
+  },
 };
 
 module.exports = authService;

@@ -50,8 +50,7 @@ function CropForm({
     if (!form.name.trim()) nextErrors.name = "Crop name is required";
     else if (form.name.trim().length > 100)
       nextErrors.name = "Use 100 characters or fewer";
-    if (!form.category.trim()) nextErrors.category = "Category is required";
-    else if (form.category.trim().length > 100)
+    if (form.category.trim().length > 100)
       nextErrors.category = "Use 100 characters or fewer";
     if (!form.unit) nextErrors.unit = "Unit is required";
     if (form.description.length > 255)
@@ -98,15 +97,14 @@ function CropForm({
             inputProps={{ maxLength: 100 }}
           />
           <TextField
-            label="Category"
+            label="Category (optional)"
             value={form.category}
             onChange={update("category")}
             error={Boolean(errors.category)}
             helperText={
               errors.category ||
-              "Stored as the crop variety in the current API."
+              "Optional. Stored as the crop variety, e.g. distinguishing Rice (Basmati) from Rice (Sona Masuri)."
             }
-            required
             inputProps={{ maxLength: 100 }}
           />
           <FormControl required error={Boolean(errors.unit)}>

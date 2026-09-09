@@ -27,6 +27,7 @@ import DataTable from "../../components/common/DataTable";
 import ErrorState from "../../components/common/ErrorState";
 import EmptyState from "../../components/common/EmptyState";
 import CropForm from "../../components/forms/CropForm";
+import authService from "../../services/authService";
 import cropMetadataService from "../../services/cropMetadataService";
 import cropsService from "../../services/cropsService";
 
@@ -43,6 +44,7 @@ const formatDate = (value) =>
     : "-";
 
 function Crops() {
+  const isAdmin = authService.getSession()?.user?.role === "admin";
   const [searchParams, setSearchParams] = useSearchParams();
   const [crops, setCrops] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -257,25 +259,29 @@ function Crops() {
               <VisibilityOutlinedIcon fontSize="small" />
             </IconButton>
           </Tooltip>
-          <Tooltip title="Edit">
-            <IconButton
-              onClick={() => openEdit(crop)}
-              aria-label={`Edit ${crop.name}`}
-              size="small"
-            >
-              <EditOutlinedIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
-          <Tooltip title="Delete">
-            <IconButton
-              onClick={() => setDeleteTarget(crop)}
-              aria-label={`Delete ${crop.name}`}
-              size="small"
-              color="error"
-            >
-              <DeleteOutlineIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
+          {isAdmin && (
+            <Tooltip title="Edit">
+              <IconButton
+                onClick={() => openEdit(crop)}
+                aria-label={`Edit ${crop.name}`}
+                size="small"
+              >
+                <EditOutlinedIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          )}
+          {isAdmin && (
+            <Tooltip title="Delete">
+              <IconButton
+                onClick={() => setDeleteTarget(crop)}
+                aria-label={`Delete ${crop.name}`}
+                size="small"
+                color="error"
+              >
+                <DeleteOutlineIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          )}
         </Stack>
       ),
     },
@@ -316,14 +322,16 @@ function Crops() {
             forecasting.
           </Typography>
         </Box>
-        <Button
-          onClick={openCreate}
-          variant="contained"
-          startIcon={<AddIcon />}
-          sx={{ textTransform: "none", fontWeight: 700, borderRadius: 2 }}
-        >
-          Add Crop
-        </Button>
+        {isAdmin && (
+          <Button
+            onClick={openCreate}
+            variant="contained"
+            startIcon={<AddIcon />}
+            sx={{ textTransform: "none", fontWeight: 700, borderRadius: 2 }}
+          >
+            Add Crop
+          </Button>
+        )}
       </Box>
 
       {error ? (
@@ -332,16 +340,22 @@ function Crops() {
         <EmptyState
           icon={ForestOutlinedIcon}
           title="No crops added yet"
-          description="Add your first commodity to start building the market data catalogue."
+          description={
+            isAdmin
+              ? "Add your first commodity to start building the market data catalogue."
+              : "No crops have been added yet. Check back once an administrator adds one."
+          }
           action={
-            <Button
-              onClick={openCreate}
-              variant="contained"
-              startIcon={<AddIcon />}
-              sx={{ textTransform: "none" }}
-            >
-              Add Crop
-            </Button>
+            isAdmin && (
+              <Button
+                onClick={openCreate}
+                variant="contained"
+                startIcon={<AddIcon />}
+                sx={{ textTransform: "none" }}
+              >
+                Add Crop
+              </Button>
+            )
           }
         />
       ) : (
