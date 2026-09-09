@@ -33,20 +33,21 @@ If the ML service isn't running, Price Prediction returns a `503`. If it's runni
 
 Use **Admin** to show Crop/Market/User management (create/edit/delete visible). Use **Farmer** or **Analyst** to show that those same pages are read-only for non-admins — this is the strongest thing to demonstrate for a role-based-access question.
 
-## 3. Price Prediction — use ONLY these 3 crop/market pairs
+## 3. Price Prediction — use ONLY these crop/market pairs
 
-Only these have an actually-trained model. Any other crop/market combination will correctly return "no trained model" rather than a fake number — **do not** pick a random crop live.
+Only these have an actually-trained model. Any other crop/market combination will correctly return "no trained model" rather than a fake number — **do not** pick a random crop live. All four are on the same market, Kalimati, with ~4 months of daily price history (2026-05-13 to 2026-09-09).
 
 | Crop | Market |
 |---|---|
-| Cabbage | NepalMarketInfo |
-| Onion | AgricultureBoard |
-| Tomato | KalimatiMarket |
+| Rice (Basmati) | Kalimati |
+| Rice (Local) | Kalimati |
+| Potato | Kalimati |
+| Onion | Kalimati |
 
 ## 4. Suggested walkthrough order
 
 1. **Login** as Farmer → show Dashboard (real data: stat cards, price trend chart, recommendations).
-2. **Price Prediction** → pick Cabbage / NepalMarketInfo / 7 days → Generate → walk through forecast chart, confidence, SELL/HOLD/MONITOR recommendation and its reasoning.
+2. **Price Prediction** → pick Rice (Basmati) / Kalimati / 7 days → Generate → walk through forecast chart, confidence, SELL/HOLD/MONITOR recommendation and its reasoning.
 3. **Prediction History** → show the persisted record from step 2.
 4. **Price Records** → filters, search, pagination (read-only as farmer).
 5. **Logout**, login as **Admin** → **Crops** / **Markets** / **Price Records** → show Add/Edit/Delete now available.
