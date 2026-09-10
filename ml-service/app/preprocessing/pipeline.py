@@ -1,11 +1,16 @@
 """Clean historical crop price CSV -> forecasting-ready CSV.
 
-Usage: python -m app.ml.preprocessing.pipeline raw.csv cleaned.csv
+Usage: python -m app.preprocessing.pipeline raw.csv cleaned.csv
 Input columns: crop_id, market_id, price_date, min_price, max_price, modal_price
+
+Output of preprocess() is shared by every model (ARIMA, SARIMA, XGBoost): each
+picks the columns it needs (a bare `modal_price` series for the statsmodels
+models, the lag/roll/calendar columns for XGBoost) from the same cleaned frame.
 """
 
 import argparse
 import sys
+from typing import Dict, Tuple
 
 import numpy as np
 import pandas as pd
@@ -14,12 +19,32 @@ KEYS = ["crop_id", "market_id"]
 DATE = "price_date"
 TARGET = "modal_price"
 NUMERIC = ["min_price", "max_price", "modal_price"]
+PRICE_UNIT = "NPR per kg"  # fixed for this dataset — see DATA_FORMAT.md
+
+
+def infer_freq(dates: pd.Series) -> str:
+    """Infer sampling frequency from observed (possibly irregular) dates.
+
+    ponytail: a median-gap heuristic, not a full seasonality detector — good
+    enough to tell daily mandi reporting from weekly. Upgrade to pd.infer_freq
+    with a fallback chain if a third cadence shows up.
+    """
+    diffs = pd.Series(dates).sort_values().diff().dropna()
+    if diffs.empty:
+        return "D"
+    median_days = diffs.dt.days.median()
+    return "W" if median_days >= 6 else "D"
 
 
 def preprocess(df, iqr_k=3.0, max_gap=7):
     missing = {DATE, TARGET, *KEYS} - set(df.columns)
     if missing:
         raise ValueError(f"missing columns: {sorted(missing)}")
+
+    if "unit" in df.columns and df["unit"].nunique(dropna=True) > 1:
+        # No conversion table exists because every dataset seen so far ships
+        # one unit (PRICE_UNIT); mixed units need a real conversion, not a guess.
+        raise ValueError(f"mixed price units in input: {sorted(df['unit'].dropna().unique().tolist())}")
 
     df = df.copy()
     df[DATE] = pd.to_datetime(df[DATE], errors="coerce", format="mixed")
@@ -34,7 +59,10 @@ def preprocess(df, iqr_k=3.0, max_gap=7):
 
     out = []
     for keys, g in df.groupby(KEYS, sort=False):
-        g = g.set_index(DATE).asfreq("D")  # continuous daily index for forecasting
+        freq = infer_freq(g[DATE])
+        seasonal_lag = 7 if freq == "D" else 4  # one calendar week either way
+
+        g = g.set_index(DATE).asfreq(freq)  # continuous index at the series' own cadence
         g[KEYS] = keys
 
         # outliers: per-series, per-column IQR; clipped not dropped (keeps the date grid).
@@ -50,22 +78,38 @@ def preprocess(df, iqr_k=3.0, max_gap=7):
             g[col] = g[col].clip(lo, hi)
 
         g[cols] = g[cols].interpolate("time", limit=max_gap, limit_area="inside")
-        g = g.dropna(subset=[TARGET])  # gaps longer than max_gap stay holes, not fiction
+        g = g.dropna(subset=[TARGET])  # gaps longer than max_gap stay holes, not fiction — never fabricated
 
         # per-series z-score: crops/markets live on different price scales
         std = g[TARGET].std()
         g[f"{TARGET}_z"] = (g[TARGET] - g[TARGET].mean()) / (std if std else 1.0)
 
         g["lag_1"] = g[TARGET].shift(1)
-        g["lag_7"] = g[TARGET].shift(7)
+        g[f"lag_{seasonal_lag}"] = g[TARGET].shift(seasonal_lag)
         g["roll_7"] = g[TARGET].shift(1).rolling(7, min_periods=1).mean()
         g["dayofweek"] = g.index.dayofweek
         g["month"] = g.index.month
+        g["freq"] = freq
         out.append(g)
 
     if not out:
         return df.iloc[:0]
-    return pd.concat(out).rename_axis(DATE).reset_index()
+    return pd.concat(out).rename_axis(DATE).reset_index().sort_values([*KEYS, DATE]).reset_index(drop=True)
+
+
+def by_crop(df: pd.DataFrame) -> Dict[int, pd.DataFrame]:
+    """Split a cleaned dataset into one DataFrame per crop (all its markets)."""
+    return {crop_id: g.reset_index(drop=True) for crop_id, g in df.groupby("crop_id")}
+
+
+def by_market(df: pd.DataFrame) -> Dict[int, pd.DataFrame]:
+    """Split a cleaned dataset into one DataFrame per market (all its crops)."""
+    return {market_id: g.reset_index(drop=True) for market_id, g in df.groupby("market_id")}
+
+
+def by_series(df: pd.DataFrame) -> Dict[Tuple[int, int], pd.DataFrame]:
+    """Split into one DataFrame per (crop, market) pair — the unit each model trains on."""
+    return {keys: g.reset_index(drop=True) for keys, g in df.groupby(KEYS)}
 
 
 def main(argv=None):

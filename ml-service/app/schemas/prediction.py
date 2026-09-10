@@ -1,5 +1,5 @@
 from datetime import date
-from typing import Literal, Optional
+from typing import List, Literal, Optional
 
 from pydantic import BaseModel, Field
 
@@ -8,6 +8,32 @@ class PredictionRequest(BaseModel):
     crop_id: int
     market_id: Optional[int] = None  # required only when a crop has several trained markets
     horizon: int = Field(7, ge=1, le=30)
+    model_name: Optional[Literal["arima", "sarima", "xgboost"]] = None  # required only when several algorithms are trained for this crop/market
+
+
+class TrainRequest(BaseModel):
+    crop_id: int
+    market_id: int
+    model_name: Literal["arima", "sarima", "xgboost"] = "arima"
+    horizon: int = Field(7, ge=1, le=30)
+    csv_path: str = "datasets/prices.csv"
+    order: Optional[str] = Field(
+        None, description="ARIMA only — skip the AIC search, e.g. '1,1,1'. SARIMA always auto-selects."
+    )
+
+
+class TrainResponse(BaseModel):
+    model_name: str
+    params: dict
+    selection: dict  # how those params were chosen (auto-search details, or "user-specified")
+    feature_version: Optional[str] = None  # engineered-feature schema version (XGBoost only; None for ARIMA/SARIMA)
+    metrics: dict
+    model_path: str
+
+
+class ForecastPoint(BaseModel):
+    date: date
+    predicted_price: float
 
 
 class PredictionResponse(BaseModel):
@@ -23,3 +49,7 @@ class PredictionResponse(BaseModel):
     as_of: date
     holdout_mae: float
     model_version: str
+    model_name: str = "arima"  # defaults to "arima" for artifacts trained before this field existed
+    feature_version: Optional[str] = None  # None for ARIMA/SARIMA and pre-refactor artifacts
+    training_period: Optional[List[date]] = None  # [start, end] of the data the model was trained on
+    forecast: List[ForecastPoint] = []  # one point per day of the requested horizon, oldest first
