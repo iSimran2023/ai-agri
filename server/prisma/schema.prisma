@@ -130,6 +130,7 @@ model Prediction {
   predictedPrice   Decimal  @map("predicted_price") @db.Decimal(12, 2)
   confidenceScore  Decimal? @map("confidence_score") @db.Decimal(5, 4)
   modelVersion     String   @map("model_version") @db.VarChar(50)
+  modelName        String?  @map("model_name") @db.VarChar(20) // which algorithm (arima/sarima/xgboost) produced this forecast
   createdAt        DateTime @default(now()) @map("created_at")
 
   crop      Crop            @relation(fields: [cropId], references: [id])

@@ -12,7 +12,7 @@ import joblib
 import pandas as pd
 
 from app.core.config import settings
-from app.evaluation.evaluator import evaluate
+from app.evaluation.evaluator import evaluate_detailed
 from app.preprocessing.pipeline import DATE, TARGET, preprocess
 from app.services.registry import get_model_class
 
@@ -68,9 +68,19 @@ def train(
     if hasattr(model, "seasonal_order"):
         resolved_kwargs["seasonal_order"] = model.seasonal_order
 
-    # Reusing resolved_kwargs means evaluate() fits the holdout with the exact
-    # same (already-searched) hyperparameters instead of re-running a search.
-    metrics = evaluate(model_cls, series, horizon, **resolved_kwargs)
+    # Reusing resolved_kwargs means evaluate_detailed() fits the holdout with the
+    # exact same (already-searched) hyperparameters instead of re-running a search.
+    # eval_detail carries eval_start/eval_end (the test-period dates) and timing —
+    # both feed app.services.model_selection, which picks a model across algorithms
+    # using metrics from this same holdout window.
+    eval_detail = evaluate_detailed(model_cls, series, horizon, crop=crop_id, market=market_id, **resolved_kwargs)
+    eval_detail.pop("predictions", None)
+    metrics = {
+        "mae": eval_detail["mae"],
+        "rmse": eval_detail["rmse"],
+        "mape": eval_detail["mape"],
+        "holdout_days": horizon,
+    }
     preds = model.forecast(horizon)
 
     store = Path(store or settings.model_store_path)
@@ -84,6 +94,7 @@ def train(
             "selection": getattr(model, "selection_", {}),  # how those params were chosen
             "feature_version": getattr(model, "feature_version_", None),  # None for models with no engineered-feature pipeline (ARIMA/SARIMA)
             "metrics": metrics,
+            "evaluation": eval_detail,  # full holdout detail: eval_start/eval_end, timing, model_params
             "crop_id": crop_id,
             "market_id": market_id,
             "trained_on": [str(series.index.min().date()), str(series.index.max().date())],

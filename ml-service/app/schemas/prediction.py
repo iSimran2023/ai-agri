@@ -1,14 +1,22 @@
 from datetime import date
 from typing import List, Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class PredictionRequest(BaseModel):
-    crop_id: int
-    market_id: Optional[int] = None  # required only when a crop has several trained markets
+    # Accepts either the original snake_case body (crop_id, market_id, model_name)
+    # or the camelCase form (cropId, marketId, modelName) — populate_by_name keeps
+    # both working so existing callers don't break.
+    model_config = ConfigDict(populate_by_name=True, protected_namespaces=())
+
+    crop_id: int = Field(..., gt=0, alias="cropId")
+    market_id: Optional[int] = Field(None, gt=0, alias="marketId")  # required only when a crop has several trained markets
     horizon: int = Field(7, ge=1, le=30)
-    model_name: Optional[Literal["arima", "sarima", "xgboost"]] = None  # required only when several algorithms are trained for this crop/market
+    # optional manual override — required only when several algorithms are trained
+    # for this crop/market and the caller wants a specific one instead of the
+    # currently-selected production model
+    model_name: Optional[Literal["arima", "sarima", "xgboost"]] = Field(None, alias="modelName")
 
 
 class TrainRequest(BaseModel):
@@ -34,11 +42,16 @@ class TrainResponse(BaseModel):
 class ForecastPoint(BaseModel):
     date: date
     predicted_price: float
+    lower: Optional[float] = None  # forecast interval — genuinely produced by the model, not synthetic
+    upper: Optional[float] = None
 
 
 class PredictionResponse(BaseModel):
+    model_config = ConfigDict(protected_namespaces=())
+
     crop_id: int
     market_id: int
+    horizon: int
     current_price: float
     predicted_price: float
     trend: Literal["up", "down", "stable"]
@@ -53,3 +66,38 @@ class PredictionResponse(BaseModel):
     feature_version: Optional[str] = None  # None for ARIMA/SARIMA and pre-refactor artifacts
     training_period: Optional[List[date]] = None  # [start, end] of the data the model was trained on
     forecast: List[ForecastPoint] = []  # one point per day of the requested horizon, oldest first
+
+
+class ModelInfo(BaseModel):
+    """One trained algorithm's evaluation record — no filesystem paths."""
+
+    model_config = ConfigDict(protected_namespaces=())
+
+    model_name: str
+    crop_id: int
+    market_id: int
+    n_obs: int
+    mae: float
+    rmse: float
+    mape: Optional[float] = None
+    evaluation_period: Optional[str] = None
+    trained_at: Optional[str] = None
+
+
+class ModelSelectionInfo(BaseModel):
+    model_config = ConfigDict(protected_namespaces=())
+
+    crop_id: int
+    market_id: int
+    selected_model: str
+    metric: str
+    mae: float
+    rmse: float
+    mape: Optional[float] = None
+    evaluation_period: Optional[str] = None
+    trained_at: Optional[str] = None
+
+
+class AdminModelsResponse(BaseModel):
+    models: List[ModelInfo]
+    selections: List[ModelSelectionInfo]
