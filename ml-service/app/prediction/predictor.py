@@ -1,4 +1,10 @@
-"""Load a saved ARIMA artifact and answer one prediction request."""
+"""Load a saved model artifact and answer one prediction request.
+
+Supports two artifact shapes so pre-refactor ARIMA models keep working
+without retraining:
+- legacy (pre-refactor ARIMA only): "model" is a raw statsmodels results object.
+- current: "model_name" + "model" is a BaseForecastModel instance with .forecast().
+"""
 
 from functools import lru_cache
 from pathlib import Path
@@ -15,19 +21,19 @@ class ModelNotFound(Exception):
     pass
 
 
-def find_model(crop_id, market_id=None, store=None):
-    """Resolve crop (+ optional market) to one artifact path.
+def find_model(crop_id, market_id=None, model_name=None, store=None):
+    """Resolve crop (+ optional market, + optional algorithm) to one artifact path.
 
     Models are trained per crop/market, so a crop with several trained mandis
     is ambiguous — that is the caller's choice to make, not ours to guess.
     """
     store = Path(store or settings.model_store_path)
-    matches = sorted(store.glob(f"arima_crop{crop_id}_market{market_id or '*'}.joblib"))
+    matches = sorted(store.glob(f"{model_name or '*'}_crop{crop_id}_market{market_id or '*'}.joblib"))
     if not matches:
         raise ModelNotFound(f"no trained model for crop_id={crop_id}")
     if len(matches) > 1:
-        markets = [p.stem.split("_market")[1] for p in matches]
-        raise ModelNotFound(f"crop_id={crop_id} has models for markets {markets}; specify market_id")
+        options = [p.stem for p in matches]
+        raise ModelNotFound(f"crop_id={crop_id} matches multiple trained models {options}; specify market_id and/or model_name")
     return matches[0]
 
 
@@ -41,16 +47,25 @@ def load_model(path):
     return _load(str(path), path.stat().st_mtime)
 
 
-def predict(crop_id, market_id=None, horizon=HORIZON, store=None):
-    path = find_model(crop_id, market_id, store)
+def predict(crop_id, market_id=None, horizon=HORIZON, model_name=None, store=None):
+    path = find_model(crop_id, market_id, model_name, store)
     art = load_model(path)
 
     if "volatility_pct" not in art:  # trained before volatility shipped
         raise ModelNotFound(f"model for crop_id={crop_id} is stale, retrain it")
 
-    f = art["model"].get_forecast(horizon)
-    predicted = float(f.predicted_mean.iloc[-1])
-    lower, upper = (float(x) for x in f.conf_int().iloc[-1])
+    if "model_name" in art:  # current artifact format — model implements BaseForecastModel
+        f = art["model"].forecast(horizon)
+        predicted = float(f["predicted_price"].iloc[-1])
+        lower, upper = float(f["lower"].iloc[-1]), float(f["upper"].iloc[-1])
+        forecast_date = str(f.index[-1].date())
+        forecast_series = [{"date": str(d.date()), "predicted_price": round(float(p), 2)} for d, p in f["predicted_price"].items()]
+    else:  # legacy pre-refactor ARIMA artifact — raw statsmodels results object
+        f = art["model"].get_forecast(horizon)
+        predicted = float(f.predicted_mean.iloc[-1])
+        lower, upper = (float(x) for x in f.conf_int().iloc[-1])
+        forecast_date = str(f.predicted_mean.index[-1].date())
+        forecast_series = [{"date": str(d.date()), "predicted_price": round(float(p), 2)} for d, p in f.predicted_mean.items()]
     current = art["last_price"]
 
     # Trend is measured against the last week's average, not the last tick:
@@ -71,8 +86,12 @@ def predict(crop_id, market_id=None, horizon=HORIZON, store=None):
         "change_pct": round(change_pct, 2),  # vs the trailing 7-day average
         "confidence": round(confidence, 4),
         "volatility_pct": round(art["volatility_pct"], 2),
-        "forecast_date": str(f.predicted_mean.index[-1].date()),
+        "forecast_date": forecast_date,
         "as_of": art["last_date"],
         "holdout_mae": art["metrics"]["mae"],
         "model_version": art["trained_at"],
+        "model_name": art.get("model_name", "arima"),  # legacy artifacts predate this field but are all ARIMA
+        "feature_version": art.get("feature_version"),
+        "training_period": art.get("trained_on"),
+        "forecast": forecast_series,
     }

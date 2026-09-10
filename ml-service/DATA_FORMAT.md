@@ -55,7 +55,7 @@ them.
 
 ## What the cleaner does to the data (so nobody is surprised)
 
-Handled automatically in [`pipeline.py`](app/ml/preprocessing/pipeline.py) — the
+Handled automatically in [`pipeline.py`](app/preprocessing/pipeline.py) — the
 partner does not need to pre-clean:
 
 - Non-numeric or `<= 0` prices become missing, then get interpolated.
@@ -69,9 +69,9 @@ model.
 
 ## Handing the file over
 
-Save as `ml-service/prices.csv`, then per crop/market pair:
+Save as `ml-service/datasets/prices.csv`, then per crop/market pair:
 
 ```bash
 cd ml-service
-./venv/Scripts/python.exe -m app.ml.training.arima prices.csv --crop 1 --market 1
+./venv/Scripts/python.exe -m app.training.trainer datasets/prices.csv --crop 1 --market 1 --model arima
 ```
