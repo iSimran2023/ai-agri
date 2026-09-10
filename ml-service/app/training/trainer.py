@@ -74,7 +74,13 @@ def train(
     # both feed app.services.model_selection, which picks a model across algorithms
     # using metrics from this same holdout window.
     eval_detail = evaluate_detailed(model_cls, series, horizon, crop=crop_id, market=market_id, **resolved_kwargs)
-    eval_detail.pop("predictions", None)
+    # Keep the real per-day holdout points (not just the aggregate MAE/RMSE) —
+    # the admin/research dashboard's actual-vs-predicted and forecast-vs-actual
+    # charts read these back verbatim rather than being handed anything synthetic.
+    evaluation_points = [
+        {"date": str(row.date.date()), "actual": round(float(row.actual), 2), "predicted": round(float(row.predicted), 2)}
+        for row in eval_detail.pop("predictions").itertuples()
+    ]
     metrics = {
         "mae": eval_detail["mae"],
         "rmse": eval_detail["rmse"],
@@ -95,6 +101,7 @@ def train(
             "feature_version": getattr(model, "feature_version_", None),  # None for models with no engineered-feature pipeline (ARIMA/SARIMA)
             "metrics": metrics,
             "evaluation": eval_detail,  # full holdout detail: eval_start/eval_end, timing, model_params
+            "evaluation_points": evaluation_points,  # real per-day {date, actual, predicted} for charting
             "crop_id": crop_id,
             "market_id": market_id,
             "trained_on": [str(series.index.min().date()), str(series.index.max().date())],

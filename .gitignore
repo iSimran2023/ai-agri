@@ -3,6 +3,9 @@ venv/
 __pycache__/
 *.pyc
 
+# transient per-run training workspace — never promoted artifacts, not worth keeping
+ml-service/saved_models/staging/
+
 # docs, slides, tests, notes
 *.md
 *.ppt

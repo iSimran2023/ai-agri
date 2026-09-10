@@ -82,6 +82,8 @@ const predictionsService = {
       predictedPrice: data.predicted_price,
       volatilityPct: data.volatility_pct ?? 0,
       confidence: data.confidence ?? 1,
+      horizon: data.horizon,
+      trend: data.trend,
     });
     const prediction = { ...data, recommendation };
 

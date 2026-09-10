@@ -13,6 +13,7 @@ import AdminPanelSettingsIcon from '@mui/icons-material/AdminPanelSettings';
 import AgricultureIcon from '@mui/icons-material/Agriculture';
 import ReceiptLongIcon from '@mui/icons-material/ReceiptLong';
 import AssessmentOutlinedIcon from '@mui/icons-material/AssessmentOutlined';
+import ScienceOutlinedIcon from '@mui/icons-material/ScienceOutlined';
 import authService from '../../services/authService';
 
 export const drawerWidth = 240;
@@ -29,6 +30,7 @@ const navItems = [
   { label: 'Admin', path: '/admin', icon: AdminPanelSettingsIcon, adminOnly: true },
   { label: 'User Management', path: '/admin/users', icon: AdminPanelSettingsIcon, adminOnly: true },
   { label: 'Roles & Permissions', path: '/admin/roles', icon: AdminPanelSettingsIcon, adminOnly: true },
+  { label: 'ML Model Performance', path: '/admin/ml-performance', icon: ScienceOutlinedIcon, adminOnly: true },
 ];
 
 function SidebarContent() {
