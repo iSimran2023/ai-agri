@@ -12,6 +12,7 @@ from pathlib import Path
 import joblib
 
 from app.core.config import settings
+from app.services.model_selection import load_selection
 
 HORIZON = 7
 FLAT_PCT = 1.0  # moves under this are noise, not a trend
@@ -26,14 +27,29 @@ def find_model(crop_id, market_id=None, model_name=None, store=None):
 
     Models are trained per crop/market, so a crop with several trained mandis
     is ambiguous — that is the caller's choice to make, not ours to guess.
+
+    When several algorithms are trained for the same crop/market and the
+    caller didn't name one explicitly (model_name=None), production defers to
+    the stored model-selection decision (app.services.model_selection) rather
+    than guessing — that decision was itself made from actual holdout metrics,
+    not hardcoded. Passing model_name still overrides it, for experimentation
+    or admin use.
     """
     store = Path(store or settings.model_store_path)
     matches = sorted(store.glob(f"{model_name or '*'}_crop{crop_id}_market{market_id or '*'}.joblib"))
     if not matches:
         raise ModelNotFound(f"no trained model for crop_id={crop_id}")
     if len(matches) > 1:
-        options = [p.stem for p in matches]
-        raise ModelNotFound(f"crop_id={crop_id} matches multiple trained models {options}; specify market_id and/or model_name")
+        if model_name is None and market_id is not None:
+            selection = load_selection(crop_id, market_id, store)
+            if selection:
+                matches = sorted(store.glob(f"{selection['selectedModel']}_crop{crop_id}_market{market_id}.joblib"))
+        if len(matches) != 1:
+            options = [p.stem for p in matches]
+            raise ModelNotFound(
+                f"crop_id={crop_id} matches multiple trained models {options}; specify market_id and/or "
+                "model_name, or run app.services.model_selection to pick one for production"
+            )
     return matches[0]
 
 
@@ -59,13 +75,20 @@ def predict(crop_id, market_id=None, horizon=HORIZON, model_name=None, store=Non
         predicted = float(f["predicted_price"].iloc[-1])
         lower, upper = float(f["lower"].iloc[-1]), float(f["upper"].iloc[-1])
         forecast_date = str(f.index[-1].date())
-        forecast_series = [{"date": str(d.date()), "predicted_price": round(float(p), 2)} for d, p in f["predicted_price"].items()]
+        forecast_series = [
+            {"date": str(d.date()), "predicted_price": round(float(p), 2), "lower": round(float(lo), 2), "upper": round(float(hi), 2)}
+            for d, p, lo, hi in zip(f.index, f["predicted_price"], f["lower"], f["upper"])
+        ]
     else:  # legacy pre-refactor ARIMA artifact — raw statsmodels results object
         f = art["model"].get_forecast(horizon)
         predicted = float(f.predicted_mean.iloc[-1])
         lower, upper = (float(x) for x in f.conf_int().iloc[-1])
         forecast_date = str(f.predicted_mean.index[-1].date())
-        forecast_series = [{"date": str(d.date()), "predicted_price": round(float(p), 2)} for d, p in f.predicted_mean.items()]
+        ci = f.conf_int()
+        forecast_series = [
+            {"date": str(d.date()), "predicted_price": round(float(p), 2), "lower": round(float(lo), 2), "upper": round(float(hi), 2)}
+            for d, p, (lo, hi) in zip(f.predicted_mean.index, f.predicted_mean, ci.values)
+        ]
     current = art["last_price"]
 
     # Trend is measured against the last week's average, not the last tick:
@@ -80,6 +103,7 @@ def predict(crop_id, market_id=None, horizon=HORIZON, model_name=None, store=Non
     return {
         "crop_id": crop_id,
         "market_id": int(path.stem.split("_market")[1]),
+        "horizon": horizon,
         "current_price": round(current, 2),
         "predicted_price": round(predicted, 2),
         "trend": "stable" if abs(change_pct) < FLAT_PCT else ("up" if change_pct > 0 else "down"),

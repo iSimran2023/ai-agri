@@ -1,10 +1,11 @@
 const AppError = require("../../utils/AppError");
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const MODEL_NAMES = ["arima", "sarima", "xgboost"];
 
 const predictionsValidation = {
   validatePredict: (req, res, next) => {
-    const { cropId, marketId, horizon } = req.body || {};
+    const { cropId, marketId, horizon, modelName } = req.body || {};
 
     const crop = Number(cropId);
     if (!Number.isInteger(crop) || crop <= 0) {
@@ -42,7 +43,17 @@ const predictionsValidation = {
       );
     }
 
-    req.predictionQuery = { cropId: crop, marketId: market, horizon: days };
+    if (modelName !== undefined && !MODEL_NAMES.includes(modelName)) {
+      return next(
+        new AppError(
+          `modelName must be one of ${MODEL_NAMES.join(", ")}`,
+          400,
+          "ValidationError",
+        ),
+      );
+    }
+
+    req.predictionQuery = { cropId: crop, marketId: market, horizon: days, modelName };
     next();
   },
 
