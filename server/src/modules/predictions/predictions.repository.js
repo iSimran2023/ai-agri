@@ -2,15 +2,15 @@ const { randomUUID } = require("crypto");
 const pool = require("../../config/db");
 
 const predictionsRepository = {
-  create: async ({ prediction, requestedBy }) => {
+  create: async ({ prediction, requestedBy, requestPayload, latencyMs }) => {
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
       const predictionId = randomUUID();
       const { rows } = await client.query(
         `INSERT INTO predictions
-          (id, crop_id, market_id, requested_by, target_date, predicted_price, confidence_score, model_version)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+          (id, crop_id, market_id, requested_by, target_date, predicted_price, confidence_score, model_version, model_name)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
          RETURNING id`,
         [
           predictionId,
@@ -21,14 +21,15 @@ const predictionsRepository = {
           prediction.predicted_price,
           prediction.confidence,
           prediction.model_version,
+          prediction.model_name || null,
         ],
       );
 
       await client.query(
         `INSERT INTO prediction_logs
-          (prediction_id, request_payload, response_payload, status)
-         VALUES ($1, $2, $3, 'success')`,
-        [predictionId, null, JSON.stringify(prediction)],
+          (prediction_id, request_payload, response_payload, status, latency_ms)
+         VALUES ($1, $2, $3, 'success', $4)`,
+        [predictionId, requestPayload ? JSON.stringify(requestPayload) : null, JSON.stringify(prediction), latencyMs ?? null],
       );
       await client.query("COMMIT");
       return rows[0].id;
@@ -38,6 +39,18 @@ const predictionsRepository = {
     } finally {
       client.release();
     }
+  },
+
+  // No successful prediction row exists yet (the ML call itself failed), so
+  // this is a standalone audit row — prediction_id stays NULL, same as the
+  // schema already allows for this exact case.
+  logFailure: async ({ requestPayload, status, errorMessage, latencyMs }) => {
+    await pool.query(
+      `INSERT INTO prediction_logs
+        (prediction_id, request_payload, response_payload, status, error_message, latency_ms)
+       VALUES (NULL, $1, NULL, $2, $3, $4)`,
+      [requestPayload ? JSON.stringify(requestPayload) : null, status, errorMessage || null, latencyMs ?? null],
+    );
   },
 
   list: async ({
@@ -90,12 +103,16 @@ const predictionsRepository = {
         p.predicted_price,
         p.confidence_score AS confidence,
         p.model_version,
+        p.model_name,
         p.target_date AS forecast_date,
         latest_price.modal_price AS current_price,
+        log.response_payload ->> 'horizon' AS forecast_horizon,
         log.response_payload ->> 'trend' AS trend,
         log.response_payload ->> 'change_pct' AS change_pct,
         log.response_payload ->> 'volatility_pct' AS volatility_pct,
-        log.response_payload ->> 'holdout_mae' AS holdout_mae
+        log.response_payload ->> 'holdout_mae' AS holdout_mae,
+        log.response_payload -> 'recommendation' ->> 'action' AS recommended_action,
+        log.response_payload -> 'recommendation' ->> 'reason' AS recommendation_reason
        FROM predictions p
        JOIN crops c ON c.id = p.crop_id
        JOIN markets m ON m.id = p.market_id

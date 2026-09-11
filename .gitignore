@@ -2,3 +2,19 @@ node_modules/
 venv/
 __pycache__/
 *.pyc
+
+# docs, slides, tests, notes
+*.md
+*.ppt
+*.pptx
+*.doc
+*.docx
+*.txt
+test/
+tests/
+*.test.js
+*.test.jsx
+*.test.ts
+*.test.tsx
+*_test.py
+test_*.py

@@ -39,6 +39,10 @@ mlServiceClient.interceptors.response.use(undefined, async (error) => {
   // Translate transport-level failures into the app's error shape once, here,
   // so no caller has to know what an axios error looks like.
   if (!error.response) {
+    if (error.code === 'ECONNABORTED') {
+      logger.error('ML service timed out:', error.message);
+      throw new AppError('Prediction service timed out', 504, 'Timeout');
+    }
     logger.error('ML service unreachable:', error.code || error.message);
     throw new AppError('Prediction service is unavailable', 503, 'ServiceUnavailable');
   }
@@ -48,6 +52,7 @@ mlServiceClient.interceptors.response.use(undefined, async (error) => {
 
   if (status === 404) throw new AppError(detail, 404, 'NotFound');
   if (status === 422 || status === 400) throw new AppError(detail, 400, 'ValidationError');
+  if (status === 504) throw new AppError(detail, 504, 'Timeout');
 
   logger.error(`ML service returned ${status}:`, detail);
   throw new AppError('Prediction service error', 502, 'BadGateway');
