@@ -16,6 +16,10 @@ const env = {
   },
   mlServiceUrl: process.env.ML_SERVICE_URL || 'http://localhost:8000',
   mlServiceTimeoutMs: Number(process.env.ML_SERVICE_TIMEOUT_MS) || 5000,
+  // Training 3 models (incl. ARIMA/SARIMA grid searches) is far slower than a
+  // forecast call — matches app.core.config.settings.train_timeout_seconds
+  // on the ML service side, plus headroom for the HTTP round trip.
+  mlTrainTimeoutMs: Number(process.env.ML_TRAIN_TIMEOUT_MS) || 200000,
   predictionCacheTtlMs: Number(process.env.PREDICTION_CACHE_TTL_MS) || 5 * 60 * 1000,
 };
 

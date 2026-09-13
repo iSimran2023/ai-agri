@@ -11,6 +11,7 @@ import Register from "../pages/auth/Register";
 import Admin from "../pages/admin";
 import AdminUsers from "../pages/admin/users";
 import AdminRoles from "../pages/admin/roles";
+import MlPerformance from "../pages/admin/ml-performance";
 import Crops from "../pages/crops";
 import CropDetails from "../pages/crops/details";
 import Prices from "../pages/prices";
@@ -38,6 +39,7 @@ const router = createBrowserRouter([
   { path: "/admin", element: withShell(<Admin />, { role: "admin" }) },
   { path: "/admin/users", element: withShell(<AdminUsers />, { role: "admin" }) },
   { path: "/admin/roles", element: withShell(<AdminRoles />, { role: "admin" }) },
+  { path: "/admin/ml-performance", element: withShell(<MlPerformance />, { role: "admin" }) },
   { path: "/profile", element: withShell(<Profile />) },
   { path: "/login", element: <Login /> },
   { path: "/register", element: <Register /> },
