@@ -81,19 +81,16 @@ def select_best(evaluations: List[Dict[str, Any]]) -> Dict[str, Any]:
         "rmse": winner["rmse"],
         "mape": winner.get("mape"),
         "evaluationPeriod": f"{eval_start} to {eval_end}" if eval_start else None,
+        "trainingPeriod": winner.get("training_period"),
         "trainedAt": winner.get("trained_at"),
     }
 
 
-def select_for(crop_id: int, market_id: int, store: Optional[str] = None) -> Dict[str, Any]:
-    """Load every trained algorithm for this crop/market from disk, select the
-    best one from their actual holdout metrics, and persist the decision so
-    the prediction service can use it without recomputing anything."""
-    store = Path(store or settings.model_store_path)
+def _load_evaluations(crop_id: int, market_id: int, store: Path) -> List[Dict[str, Any]]:
+    """Every trained algorithm's evaluation dict for one crop/market in one
+    model store directory — the shape select_best() consumes. Shared by
+    select_for() (production store) and the retraining pipeline (staging store)."""
     matches = sorted(store.glob(f"*_crop{crop_id}_market{market_id}.joblib"))
-    if not matches:
-        raise ValueError(f"no trained models for crop_id={crop_id} market_id={market_id}")
-
     evaluations = []
     for path in matches:
         art = joblib.load(path)
@@ -106,9 +103,21 @@ def select_for(crop_id: int, market_id: int, store: Optional[str] = None) -> Dic
                 "mape": art["metrics"].get("mape"),
                 "eval_start": evaluation.get("eval_start"),
                 "eval_end": evaluation.get("eval_end"),
+                "training_period": art.get("trained_on"),
                 "trained_at": art.get("trained_at"),
             }
         )
+    return evaluations
+
+
+def select_for(crop_id: int, market_id: int, store: Optional[str] = None) -> Dict[str, Any]:
+    """Load every trained algorithm for this crop/market from disk, select the
+    best one from their actual holdout metrics, and persist the decision so
+    the prediction service can use it without recomputing anything."""
+    store = Path(store or settings.model_store_path)
+    evaluations = _load_evaluations(crop_id, market_id, store)
+    if not evaluations:
+        raise ValueError(f"no trained models for crop_id={crop_id} market_id={market_id}")
 
     result = select_best(evaluations)
     result["cropId"] = crop_id
@@ -148,7 +157,9 @@ def list_trained_models(store: Optional[str] = None) -> List[Dict[str, Any]]:
                 "rmse": art["metrics"]["rmse"],
                 "mape": art["metrics"].get("mape"),
                 "evaluation_period": f"{eval_start} to {eval_end}" if eval_start else None,
+                "training_period": art.get("trained_on"),
                 "trained_at": art.get("trained_at"),
+                "evaluation_points": art.get("evaluation_points", []),
             }
         )
     return out
@@ -170,6 +181,7 @@ def list_selections(store: Optional[str] = None) -> List[Dict[str, Any]]:
                 "rmse": s["rmse"],
                 "mape": s.get("mape"),
                 "evaluation_period": s.get("evaluationPeriod"),
+                "training_period": s.get("trainingPeriod"),
                 "trained_at": s.get("trainedAt"),
             }
         )

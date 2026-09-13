@@ -8,6 +8,7 @@ import Typography from '@mui/material/Typography';
 import AdminPanelSettingsOutlinedIcon from '@mui/icons-material/AdminPanelSettingsOutlined';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import GroupOutlinedIcon from '@mui/icons-material/GroupOutlined';
+import ScienceOutlinedIcon from '@mui/icons-material/ScienceOutlined';
 import SecurityOutlinedIcon from '@mui/icons-material/SecurityOutlined';
 
 const sections = [
@@ -22,6 +23,12 @@ const sections = [
     description: 'Review the platform roles and what each one can access.',
     to: '/admin/roles',
     icon: SecurityOutlinedIcon,
+  },
+  {
+    title: 'ML Model Performance',
+    description: 'Compare ARIMA/SARIMA/XGBoost on real evaluation data and see which model is selected, and why.',
+    to: '/admin/ml-performance',
+    icon: ScienceOutlinedIcon,
   },
 ];
 
