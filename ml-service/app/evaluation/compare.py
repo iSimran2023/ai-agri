@@ -11,9 +11,17 @@ Methodology (time-series validation, no shuffling):
   Models are fit only on the training window and scored on their forecast for
   the held-out dates — never the reverse. See evaluate_detailed() in
   app/evaluation/evaluator.py for the exact split and metric definitions.
-  This script does not rank or declare a "best" model in code or output;
-  it only produces the numbers. Sort comparison_table.csv by RMSE/MAE per
-  crop+market to read off the best performer for that series.
+  The best model per series is never hardcoded: it is picked from these
+  holdout metrics by app.services.model_selection.select_best() (MAE first,
+  RMSE then MAPE as tiebreakers) — the same rule production selection uses.
+
+Outputs (in --out):
+  comparison.json        structured result for the API: per series, every
+                         model's metrics + actual-vs-predicted, and the best
+                         model. Read it back with load_comparison().
+  eval_results.json      flat metrics, one record per model x series
+  comparison_table.csv   the same, as a report table
+  predictions.csv        actual vs predicted, one row per model x series x day
 
 Usage:
     python -m app.evaluation.compare datasets/prices.csv
@@ -23,13 +31,18 @@ Usage:
 import argparse
 import json
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any, Dict, Optional
 
 import pandas as pd
 
 from app.preprocessing.pipeline import DATE, KEYS, TARGET, preprocess
 from app.evaluation.evaluator import evaluate_detailed
+from app.services.model_selection import select_best
 from app.services.registry import MODEL_REGISTRY
+
+COMPARISON_FILE = "comparison.json"
 
 def min_obs(horizon: int) -> int:
     """Same sufficiency rule as app/training/trainer.py: enough history to
@@ -71,6 +84,51 @@ def run(csv_path: str, horizon: int = 7) -> tuple[pd.DataFrame, pd.DataFrame]:
     return comparison, preds
 
 
+def build_comparison(comparison: pd.DataFrame, preds: pd.DataFrame, horizon: int, dataset: str) -> Dict[str, Any]:
+    """Group run()'s flat output by series into the JSON-ready shape the API
+    serves. Each series' best model comes from select_best() over that series'
+    candidates, so it changes whenever the metrics do."""
+    series_out = []
+    if not comparison.empty:
+        for (crop, market), rows in comparison.groupby(["crop", "market"], sort=True):
+            models = []
+            for r in rows.to_dict("records"):
+                # DataFrame turns a None MAPE into NaN; restore None so JSON stays
+                # valid and select_best() treats it as "not appropriate".
+                r["mape"] = None if pd.isna(r["mape"]) else r["mape"]
+                r["training_period"] = [r["train_start"], r["train_end"]]  # key select_best() reports
+                p = preds[(preds.model == r["model"]) & (preds.crop == crop) & (preds.market == market)]
+                r["predictions"] = [
+                    {"date": str(pd.Timestamp(d).date()), "actual": float(a), "predicted": float(v)}
+                    for d, a, v in zip(p.date, p.actual, p.predicted)
+                ]
+                models.append(r)
+            first = models[0]
+            series_out.append(
+                {
+                    "crop": crop,
+                    "market": market,
+                    "train_period": [first["train_start"], first["train_end"]],
+                    "test_period": [first["eval_start"], first["eval_end"]],
+                    "best": select_best(models),
+                    "models": sorted(models, key=lambda m: m["mae"]),
+                }
+            )
+    return {
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "dataset": dataset,
+        "horizon": horizon,
+        "models_evaluated": sorted(MODEL_REGISTRY),
+        "series": series_out,
+    }
+
+
+def load_comparison(out_dir: str = "evaluation_results") -> Optional[Dict[str, Any]]:
+    """Read back the latest comparison.json, or None if compare hasn't run."""
+    path = Path(out_dir) / COMPARISON_FILE
+    return json.loads(path.read_text()) if path.exists() else None
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("csv")
@@ -83,6 +141,9 @@ def main(argv=None):
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
 
+    report = build_comparison(comparison, preds, a.horizon, a.csv)
+    # default=int: crop/market ids arrive as numpy ints from the groupby.
+    (out / COMPARISON_FILE).write_text(json.dumps(report, indent=2, default=int))
     comparison.to_json(out / "eval_results.json", orient="records", indent=2)
     preds.to_csv(out / "predictions.csv", index=False)
 
@@ -96,7 +157,10 @@ def main(argv=None):
     table.to_csv(out / "comparison_table.csv", index=False)
 
     print(table.to_string(index=False))
-    print(f"\nsaved -> {out}/eval_results.json, comparison_table.csv, predictions.csv")
+    for ser in report["series"]:
+        b = ser["best"]
+        print(f"best crop={ser['crop']} market={ser['market']}: {b['selectedModel']} (by {b['metric']}, MAE={b['mae']:.3f})")
+    print(f"\nsaved -> {out}/{COMPARISON_FILE}, eval_results.json, comparison_table.csv, predictions.csv")
 
 
 if __name__ == "__main__":
