@@ -68,12 +68,14 @@ def train(
     if hasattr(model, "seasonal_order"):
         resolved_kwargs["seasonal_order"] = model.seasonal_order
 
-    # Reusing resolved_kwargs means evaluate_detailed() fits the holdout with the
-    # exact same (already-searched) hyperparameters instead of re-running a search.
+    # Pass only the caller's kwargs, NOT resolved_kwargs: those were searched on
+    # the full series (test window included), so reusing them would leak the
+    # holdout into hyperparameter selection. evaluate_detailed() re-runs the
+    # search on the training slice alone — slower, but the metric is honest.
     # eval_detail carries eval_start/eval_end (the test-period dates) and timing —
     # both feed app.services.model_selection, which picks a model across algorithms
     # using metrics from this same holdout window.
-    eval_detail = evaluate_detailed(model_cls, series, horizon, crop=crop_id, market=market_id, **resolved_kwargs)
+    eval_detail = evaluate_detailed(model_cls, series, horizon, crop=crop_id, market=market_id, **kwargs)
     # Keep the real per-day holdout points (not just the aggregate MAE/RMSE) —
     # the admin/research dashboard's actual-vs-predicted and forecast-vs-actual
     # charts read these back verbatim rather than being handed anything synthetic.
