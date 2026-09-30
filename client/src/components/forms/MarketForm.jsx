@@ -52,10 +52,10 @@ function MarketForm({ open, mode = 'create', initialValue, submitting = false, o
       <DialogTitle>{mode === 'edit' ? 'Edit market' : 'Add market'}</DialogTitle>
       <DialogContent dividers>
         <Stack component="form" id="market-form" onSubmit={submit} spacing={2.25} sx={{ pt: 1 }}>
-          <TextField label="Market Name" value={form.name} onChange={update('name')} error={Boolean(errors.name)} helperText={errors.name} required autoFocus inputProps={{ maxLength: 150 }} />
+          <TextField label="Market Name" value={form.name} onChange={update('name')} error={Boolean(errors.name)} helperText={errors.name} required autoFocus slotProps={{ htmlInput: { maxLength: 150 } }} />
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-            <TextField fullWidth label="State" value={form.state} onChange={update('state')} error={Boolean(errors.state)} helperText={errors.state} required inputProps={{ maxLength: 100 }} />
-            <TextField fullWidth label="District (optional)" value={form.district} onChange={update('district')} error={Boolean(errors.district)} helperText={errors.district} inputProps={{ maxLength: 100 }} />
+            <TextField fullWidth label="State" value={form.state} onChange={update('state')} error={Boolean(errors.state)} helperText={errors.state} required slotProps={{ htmlInput: { maxLength: 100 } }} />
+            <TextField fullWidth label="District (optional)" value={form.district} onChange={update('district')} error={Boolean(errors.district)} helperText={errors.district} slotProps={{ htmlInput: { maxLength: 100 } }} />
           </Stack>
           <FormControlLabel control={<Checkbox checked={form.isActive} onChange={update('isActive')} />} label="Active market" />
         </Stack>

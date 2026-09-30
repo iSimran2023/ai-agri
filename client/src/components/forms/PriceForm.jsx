@@ -51,8 +51,8 @@ function PriceForm({ open, mode = 'create', initialValue, crops, markets, submit
         <Stack component="form" id="price-form" onSubmit={submit} spacing={2.25} sx={{ pt: 1 }}>
           <FormControl required error={Boolean(errors.cropId)} disabled={mode === 'edit'}><InputLabel id="price-crop-label">Crop</InputLabel><Select labelId="price-crop-label" label="Crop" value={form.cropId} onChange={update('cropId')}>{crops.map((crop) => <MenuItem key={crop.id} value={String(crop.id)}>{crop.variety ? `${crop.name} (${crop.variety})` : crop.name}</MenuItem>)}</Select></FormControl>
           <FormControl required error={Boolean(errors.marketId)} disabled={mode === 'edit'}><InputLabel id="price-market-label">Market</InputLabel><Select labelId="price-market-label" label="Market" value={form.marketId} onChange={update('marketId')}>{markets.map((market) => <MenuItem key={market.id} value={String(market.id)}>{market.name || `Market #${market.id}`}</MenuItem>)}</Select></FormControl>
-          <TextField required label="Date" type="date" value={form.date} onChange={update('date')} error={Boolean(errors.date)} helperText={errors.date} disabled={mode === 'edit'} InputLabelProps={{ shrink: true }} />
-          <TextField required label="Price" type="number" value={form.price} onChange={update('price')} error={Boolean(errors.price)} helperText={errors.price || 'Recorded as the modal price'} inputProps={{ min: 0, step: '0.01' }} />
+          <TextField required label="Date" type="date" value={form.date} onChange={update('date')} error={Boolean(errors.date)} helperText={errors.date} disabled={mode === 'edit'} slotProps={{ inputLabel: { shrink: true } }} />
+          <TextField required label="Price" type="number" value={form.price} onChange={update('price')} error={Boolean(errors.price)} helperText={errors.price || 'Recorded as the modal price'} slotProps={{ htmlInput: { min: 0, step: '0.01' } }} />
           <TextField label="Unit" value={selectedCrop?.unit || form.unit || ''} disabled helperText="Unit is taken from the selected crop." />
         </Stack>
       </DialogContent>

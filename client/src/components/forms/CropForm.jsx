@@ -94,7 +94,7 @@ function CropForm({
             helperText={errors.name}
             required
             autoFocus
-            inputProps={{ maxLength: 100 }}
+            slotProps={{ htmlInput: { maxLength: 100 } }}
           />
           <TextField
             label="Category (optional)"
@@ -105,7 +105,7 @@ function CropForm({
               errors.category ||
               "Optional. Stored as the crop variety, e.g. distinguishing Rice (Basmati) from Rice (Sona Masuri)."
             }
-            inputProps={{ maxLength: 100 }}
+            slotProps={{ htmlInput: { maxLength: 100 } }}
           />
           <FormControl required error={Boolean(errors.unit)}>
             <InputLabel id="crop-unit-label">Unit</InputLabel>
@@ -133,7 +133,7 @@ function CropForm({
             }
             multiline
             minRows={3}
-            inputProps={{ maxLength: 255 }}
+            slotProps={{ htmlInput: { maxLength: 255 } }}
           />
           <FormControlLabel
             control={

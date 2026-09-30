@@ -9,6 +9,8 @@ paths, only crop/market/model identifiers and evaluation metrics.
 """
 
 import logging
+import os
+import tempfile
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeoutError
 from typing import Optional
 
@@ -48,6 +50,17 @@ def list_models(crop_id: Optional[int] = Query(None, gt=0), market_id: Optional[
     return {"models": models, "selections": selections}
 
 
+def _train_on_upload(crop_id: int, market_id: int, csv_data: str, horizon: int):
+    # The pipeline reads a file path; the temp file lives exactly as long as
+    # the worker thread needs it (which can outlast a request timeout).
+    with tempfile.NamedTemporaryFile("w", suffix=".csv", delete=False, encoding="utf-8") as f:
+        f.write(csv_data)
+    try:
+        return run_training(crop_id, market_id, f.name, horizon)
+    finally:
+        os.unlink(f.name)
+
+
 @router.post("/train", response_model=TrainingResultRecord)
 def train_models(payload: RetrainRequest):
     """Manual 'Train Models' operation: run the full controlled retraining
@@ -60,7 +73,7 @@ def train_models(payload: RetrainRequest):
     HTTP error. Only a genuinely unexpected failure raises.
     """
     logger.info("admin/train: starting crop_id=%s market_id=%s horizon=%s", payload.crop_id, payload.market_id, payload.horizon)
-    future = _executor.submit(run_training, payload.crop_id, payload.market_id, payload.csv_path, payload.horizon)
+    future = _executor.submit(_train_on_upload, payload.crop_id, payload.market_id, payload.csv_data, payload.horizon)
     try:
         record = future.result(timeout=settings.train_timeout_seconds)
     except FutureTimeoutError:

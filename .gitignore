@@ -21,3 +21,7 @@ tests/
 *.test.tsx
 *_test.py
 test_*.py
+
+# logs and build output
+*.log
+dist/

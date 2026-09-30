@@ -40,8 +40,8 @@ const cropsService = {
     await cropsRepository.softDelete(id);
   },
 
-  listCrops: async ({ page, limit, search }) => {
-    const { items, total } = await cropsRepository.list({ page, limit, search });
+  listCrops: async ({ page, limit, search, status }) => {
+    const { items, total } = await cropsRepository.list({ page, limit, search, status });
     return {
       items,
       page,

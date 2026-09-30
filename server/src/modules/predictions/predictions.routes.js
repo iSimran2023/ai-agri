@@ -5,6 +5,7 @@ const predictionsValidation = require("./predictions.validation");
 
 const router = express.Router();
 
+router.get("/models", authMiddleware, predictionsController.models);
 router.get(
   "/history",
   authMiddleware,

@@ -30,10 +30,10 @@ const mlClient = {
   // current production model -> deploy only if genuinely better. Mutates
   // model state, so it must not be blindly retried like a read, and it needs
   // far longer than the default request timeout.
-  retrain: async ({ cropId, marketId, horizon, csvPath }) => {
+  retrain: async ({ cropId, marketId, horizon, csv }) => {
     const { data } = await http.post(
       "/api/v1/admin/train",
-      { crop_id: cropId, market_id: marketId, horizon, csv_path: csvPath },
+      { crop_id: cropId, market_id: marketId, horizon, csv_data: csv },
       { timeout: env.mlTrainTimeoutMs, retry: false },
     );
     return data;

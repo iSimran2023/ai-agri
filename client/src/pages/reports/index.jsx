@@ -119,7 +119,7 @@ function Reports() {
 
   useEffect(() => {
     Promise.allSettled([
-      cropsService.list({ page: 1, limit: 100 }),
+      cropsService.list({ page: 1, limit: 200 }),
       pricesService.list({ page: 1, limit: 100 }),
       marketsService.list(),
       predictionsService.history({ page: 1, limit: 100 }),
@@ -365,7 +365,7 @@ function Reports() {
               size="small"
               value={startDate}
               onChange={(event) => setStartDate(event.target.value)}
-              InputLabelProps={{ shrink: true }}
+              slotProps={{ inputLabel: { shrink: true } }}
             />
           </Grid>
           <Grid size={{ xs: 12, sm: 6, md: 2 }}>
@@ -376,7 +376,7 @@ function Reports() {
               size="small"
               value={endDate}
               onChange={(event) => setEndDate(event.target.value)}
-              InputLabelProps={{ shrink: true }}
+              slotProps={{ inputLabel: { shrink: true } }}
             />
           </Grid>
         </Grid>

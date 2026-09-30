@@ -1,0 +1,20 @@
+{
+  "run_id": "crop163_market8_20260930T184205420046",
+  "training_date": "2026-09-30T18:42:05.420046+00:00",
+  "crop_id": 163,
+  "market_id": 8,
+  "dataset_period": null,
+  "models_trained": [],
+  "evaluation_metrics": {},
+  "selected_model": null,
+  "model_version": null,
+  "deployed": false,
+  "previous_production_model": null,
+  "training_status": "failed",
+  "errors": [
+    {
+      "stage": "validation",
+      "message": "no rows for crop_id=163 market_id=8"
+    }
+  ]
+}

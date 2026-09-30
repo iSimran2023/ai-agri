@@ -16,8 +16,8 @@ async function modelStatus(req, res) {
 }
 
 async function trainModels(req, res) {
-  const { cropId, marketId, horizon, csvPath } = req.trainRequest;
-  const record = await adminService.retrainModel({ cropId, marketId, horizon, csvPath });
+  const { cropId, marketId, horizon, csv } = req.trainRequest;
+  const record = await adminService.retrainModel({ cropId, marketId, horizon, csv });
   const message = record.deployed
     ? `Training complete — ${record.selected_model} deployed as the new production model.`
     : record.training_status === 'failed'

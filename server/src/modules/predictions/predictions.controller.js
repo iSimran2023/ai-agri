@@ -14,6 +14,16 @@ const predictionsController = {
     });
   },
 
+  models: async (req, res) => {
+    const models = await predictionsService.listTrainedPairs();
+    res.json({
+      success: true,
+      data: models,
+      error: null,
+      message: "Trained models fetched",
+    });
+  },
+
   history: async (req, res) => {
     const result = await predictionsService.listHistory({
       ...req.historyQuery,

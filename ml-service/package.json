@@ -1,0 +1,7 @@
+{
+  "name": "ml-service",
+  "private": true,
+  "scripts": {
+    "dev": "venv\\Scripts\\python -m uvicorn app.main:app --port 8000 --reload"
+  }
+}

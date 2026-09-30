@@ -12,7 +12,7 @@ const app = express();
 app.use(helmet());
 app.use(cors());
 app.use(morgan('dev'));
-app.use(express.json());
+app.use(express.json({ limit: '10mb' })); // admin training uploads a price-history CSV as JSON text
 app.use(express.urlencoded({ extended: true }));
 
 app.get('/health', (req, res) => {

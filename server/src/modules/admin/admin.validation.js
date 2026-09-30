@@ -2,7 +2,7 @@ const AppError = require('../../utils/AppError');
 
 const adminValidation = {
   validateTrain: (req, res, next) => {
-    const { cropId, marketId, horizon, csvPath } = req.body || {};
+    const { cropId, marketId, horizon, csv } = req.body || {};
 
     const crop = Number(cropId);
     if (!Number.isInteger(crop) || crop <= 0) {
@@ -19,11 +19,11 @@ const adminValidation = {
       return next(new AppError('horizon must be an integer between 1 and 30', 400, 'ValidationError'));
     }
 
-    if (csvPath !== undefined && typeof csvPath !== 'string') {
-      return next(new AppError('csvPath must be a string', 400, 'ValidationError'));
+    if (typeof csv !== 'string' || !csv.trim()) {
+      return next(new AppError('Upload a price-history CSV to train on', 400, 'ValidationError'));
     }
 
-    req.trainRequest = { cropId: crop, marketId: market, horizon: days, csvPath };
+    req.trainRequest = { cropId: crop, marketId: market, horizon: days, csv };
     next();
   },
 };
