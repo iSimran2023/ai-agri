@@ -77,13 +77,18 @@ const cropsValidation = {
     if (!Number.isInteger(page) || page < 1) {
       return next(new AppError('page must be a positive integer', 400, 'ValidationError'));
     }
-    if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
-      return next(new AppError('limit must be an integer between 1 and 100', 400, 'ValidationError'));
+    if (!Number.isInteger(limit) || limit < 1 || limit > 200) {
+      return next(new AppError('limit must be an integer between 1 and 200', 400, 'ValidationError'));
+    }
+    const { status } = req.query;
+    if (status !== undefined && status !== 'active' && status !== 'inactive') {
+      return next(new AppError('status must be active or inactive', 400, 'ValidationError'));
     }
 
     req.listQuery = {
       page,
       limit,
+      status,
       search: typeof req.query.search === 'string' ? req.query.search.trim() : undefined,
     };
     next();

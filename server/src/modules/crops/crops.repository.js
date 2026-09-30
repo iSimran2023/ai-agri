@@ -45,10 +45,11 @@ const cropsRepository = {
     return rows[0] || null;
   },
 
-  list: async ({ page, limit, search }) => {
+  list: async ({ page, limit, search, status }) => {
     const offset = (page - 1) * limit;
     const params = [];
     let whereClause = 'WHERE deleted_at IS NULL';
+    if (status) whereClause += ` AND is_active = ${status === 'active'}`;
 
     if (search) {
       params.push(`%${search}%`);

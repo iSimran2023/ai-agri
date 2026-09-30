@@ -234,7 +234,7 @@ function Trends() {
 
   useEffect(() => {
     Promise.all([
-      cropsService.list({ page: 1, limit: 100 }),
+      cropsService.list({ page: 1, limit: 200 }),
       pricesService.list({ page: 1, limit: 100 }),
       marketsService.list(),
     ])

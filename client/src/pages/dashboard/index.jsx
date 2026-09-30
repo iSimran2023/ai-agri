@@ -42,6 +42,7 @@ import TrendingUpIcon from '@mui/icons-material/TrendingUp';
 import { LineChart } from '@mui/x-charts/LineChart';
 import StatCard from '../../components/common/StatCard';
 import cropsService from '../../services/cropsService';
+import marketsService from '../../services/marketsService';
 import predictionsService from '../../services/predictionsService';
 import pricesService from '../../services/pricesService';
 
@@ -117,6 +118,7 @@ function Dashboard() {
   const [crops, setCrops] = useState([]);
   const [prices, setPrices] = useState([]);
   const [priceTotal, setPriceTotal] = useState(0);
+  const [activeMarkets, setActiveMarkets] = useState(0);
   const [recommendations, setRecommendations] = useState([]);
   const [forecast, setForecast] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -136,11 +138,13 @@ function Dashboard() {
   useEffect(() => {
     let cancelled = false;
     Promise.all([
-      cropsService.list({ page: 1, limit: 100 }),
+      cropsService.list({ page: 1, limit: 200 }),
       pricesService.list({ page: 1, limit: 100 }),
+      marketsService.page({ page: 1, limit: 1, status: 'active' }),
     ])
-      .then(([cropsData, pricesData]) => {
+      .then(([cropsData, pricesData, activeMarketsData]) => {
         if (cancelled) return;
+        setActiveMarkets(activeMarketsData?.total || 0);
         setCrops(cropsData?.items || []);
         setPrices(pricesData?.items || []);
         setPriceTotal(pricesData?.total || pricesData?.items?.length || 0);
@@ -176,7 +180,6 @@ function Dashboard() {
     return [...byPair.values()];
   }, [prices]);
 
-  const activeMarkets = marketOptions.length;
   const chartCropId = selectedCrop === ALL ? getValue(prices[0], 'crop_id') : Number(selectedCrop);
   const chartMarketId = selectedMarket === ALL ? undefined : Number(selectedMarket);
 
@@ -299,7 +302,7 @@ function Dashboard() {
       <Paper sx={{ border: '1px solid', borderColor: 'divider', overflow: 'hidden' }}>
         <Box sx={{ p: { xs: 2, md: 3 }, pb: 1 }}><SectionHeading eyebrow="Latest observations" title="Latest Market Prices" /></Box>
         <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} sx={{ px: { xs: 2, md: 3 }, pb: 2 }}>
-          <TextField size="small" value={search} onChange={(event) => { setSearch(event.target.value); setPage(0); }} placeholder="Search crop or market" label="Search" sx={{ flex: 1, minWidth: 220 }} InputProps={{ startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> }} />
+          <TextField size="small" value={search} onChange={(event) => { setSearch(event.target.value); setPage(0); }} placeholder="Search crop or market" label="Search" sx={{ flex: 1, minWidth: 220 }} slotProps={{ input: { startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> } }} />
           <FormControl size="small" sx={{ minWidth: 180 }}><InputLabel id="table-crop-label">Crop</InputLabel><Select labelId="table-crop-label" label="Crop" value={tableCrop} onChange={(event) => { setTableCrop(event.target.value); setPage(0); }}><MenuItem value={ALL}>All crops</MenuItem>{cropOptionsWithPrices.map((crop) => <MenuItem key={crop.id} value={String(crop.id)}>{cropLabel(crop)}</MenuItem>)}</Select></FormControl>
           <FormControl size="small" sx={{ minWidth: 180 }}><InputLabel id="table-market-label">Market</InputLabel><Select labelId="table-market-label" label="Market" value={tableMarket} onChange={(event) => { setTableMarket(event.target.value); setPage(0); }}><MenuItem value={ALL}>All markets</MenuItem>{marketOptions.map((marketId) => <MenuItem key={marketId} value={String(marketId)}>{marketLabel(marketId)}</MenuItem>)}</Select></FormControl>
         </Stack>

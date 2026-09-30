@@ -12,8 +12,8 @@ const mlPerformanceService = {
   // The manual "Train Models" operation — can take a couple of minutes
   // (three models, including ARIMA/SARIMA grid searches), so no client-side
   // timeout override here; Express's own ML-call timeout is the real bound.
-  trainModels: ({ cropId, marketId, horizon }) =>
-    apiClient.post("/admin/train", { cropId, marketId, horizon }).then((res) => res.data),
+  trainModels: ({ cropId, marketId, horizon, csv }) =>
+    apiClient.post("/admin/train", { cropId, marketId, horizon, csv }).then((res) => res.data),
 
   getTrainingRuns: ({ cropId, marketId } = {}) =>
     apiClient

@@ -117,16 +117,15 @@ class AdminModelsResponse(BaseModel):
 
 class RetrainRequest(BaseModel):
     """Trigger the controlled retraining workflow for one crop/market —
-    the manual 'Train Models' admin operation. No dataset upload here: it
-    retrains from the currently configured dataset file (or csv_path, for
-    pointing at an updated one)."""
+    the manual 'Train Models' admin operation. Trains on the CSV the admin
+    uploads (csv_data = the file's text), never on a bundled dataset."""
 
     model_config = ConfigDict(populate_by_name=True, protected_namespaces=())
 
     crop_id: int = Field(..., gt=0, alias="cropId")
     market_id: int = Field(..., gt=0, alias="marketId")
     horizon: int = Field(7, ge=1, le=30)
-    csv_path: Optional[str] = Field(None, alias="csvPath", description="defaults to the configured dataset path")
+    csv_data: str = Field(..., min_length=1, alias="csvData", description="uploaded price-history CSV contents")
 
 
 class ModelMetricsOut(BaseModel):

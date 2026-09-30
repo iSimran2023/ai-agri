@@ -15,8 +15,8 @@ const adminService = {
   // extra job is clearing the prediction cache when a retrain actually
   // deployed a new model, so the next /predictions call cannot serve a
   // forecast from the model that was just replaced.
-  retrainModel: async ({ cropId, marketId, horizon, csvPath }) => {
-    const record = await mlClient.retrain({ cropId, marketId, horizon, csvPath });
+  retrainModel: async ({ cropId, marketId, horizon, csv }) => {
+    const record = await mlClient.retrain({ cropId, marketId, horizon, csv });
     if (record.deployed) {
       predictionsService.clearCache();
       logger.info(`admin retrain: deployed ${record.selected_model} for crop=${cropId} market=${marketId}, prediction cache cleared`);

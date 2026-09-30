@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -48,7 +48,9 @@ function MarketTrends() {
   const [deleting, setDeleting] = useState(false);
   const [viewTarget, setViewTarget] = useState(null);
   const [page, setPage] = useState(0);
-  const [rowsPerPage, setRowsPerPage] = useState(8);
+  const [rowsPerPage, setRowsPerPage] = useState(20);
+  const [total, setTotal] = useState(null);
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [feedback, setFeedback] = useState({
     open: false,
     severity: "success",
@@ -57,10 +59,19 @@ function MarketTrends() {
 
   const loadMarkets = async (showRefresh = false) => {
     setError("");
-    if (showRefresh) setRefreshing(true);
+    // Full-table spinner only on first load; later fetches keep the table up.
+    if (showRefresh || total !== null) setRefreshing(true);
     else setLoading(true);
     try {
-      setMarkets(await marketsService.list());
+      const result = await marketsService.page({
+        page: page + 1,
+        limit: rowsPerPage,
+        search: debouncedSearch || undefined,
+        status: status === "all" ? undefined : status,
+      });
+      if (!result.items?.length && page > 0) return setPage(page - 1); // emptied the last page
+      setMarkets(result.items || []);
+      setTotal(result.total ?? 0);
     } catch (requestError) {
       setError(requestError.message || "Unable to load markets.");
     } finally {
@@ -70,8 +81,14 @@ function MarketTrends() {
   };
 
   useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  useEffect(() => {
     loadMarkets();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page, rowsPerPage, debouncedSearch, status]);
 
   const openCreate = () => {
     setSelectedMarket(null);
@@ -143,21 +160,8 @@ function MarketTrends() {
     }
   };
 
-  const filteredMarkets = useMemo(
-    () =>
-      markets.filter((market) => {
-        const haystack =
-          `${market.name} ${market.state} ${market.district || ""}`.toLowerCase();
-        return (
-          haystack.includes(search.toLowerCase()) &&
-          (status === "all" ||
-            (status === "active" ? market.is_active : !market.is_active))
-        );
-      }),
-    [markets, search, status],
-  );
-
   const columns = [
+    { key: "sno", label: "S.No", render: (_, rowNumber) => rowNumber },
     {
       key: "name",
       label: "Market Name",
@@ -269,7 +273,7 @@ function MarketTrends() {
 
       {error ? (
         <ErrorState message={error} onRetry={() => loadMarkets()} />
-      ) : !loading && !markets.length ? (
+      ) : !loading && total === 0 && !debouncedSearch && status === "all" ? (
         <EmptyState
           icon={LocationOnOutlinedIcon}
           title="No markets added yet"
@@ -307,13 +311,13 @@ function MarketTrends() {
               }}
               size="small"
               sx={{ flex: 1, minWidth: 220 }}
-              InputProps={{
+              slotProps={{ input: {
                 startAdornment: (
                   <InputAdornment position="start">
                     <SearchIcon fontSize="small" />
                   </InputAdornment>
                 ),
-              }}
+              } }}
             />
             <FormControl size="small" sx={{ minWidth: 150 }}>
               <InputLabel id="market-status-label">Filter</InputLabel>
@@ -345,15 +349,14 @@ function MarketTrends() {
           </Stack>
           <DataTable
             columns={columns}
-            rows={filteredMarkets}
+            rows={markets}
             getRowId={(market) => market.id}
             loading={loading}
-            total={filteredMarkets.length}
-            page={Math.min(
-              page,
-              Math.max(Math.ceil(filteredMarkets.length / rowsPerPage) - 1, 0),
-            )}
+            serverSide
+            total={total ?? 0}
+            page={page}
             rowsPerPage={rowsPerPage}
+            rowsPerPageOptions={[20, 50, 100, 200]}
             onPageChange={(_, nextPage) => setPage(nextPage)}
             onRowsPerPageChange={(event) => {
               setRowsPerPage(Number(event.target.value));

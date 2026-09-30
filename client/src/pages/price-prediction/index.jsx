@@ -53,6 +53,7 @@ function PredictionPage() {
   const [crops, setCrops] = useState([]);
   const [prices, setPrices] = useState([]);
   const [markets, setMarkets] = useState([]);
+  const [trained, setTrained] = useState([]);
   const [selectedCrop, setSelectedCrop] = useState('');
   const [selectedMarket, setSelectedMarket] = useState('');
   const [horizon, setHorizon] = useState(7);
@@ -66,11 +67,12 @@ function PredictionPage() {
   useEffect(() => {
     let cancelled = false;
     Promise.all([
-      cropsService.list({ page: 1, limit: 100 }),
+      cropsService.list({ page: 1, limit: 200 }),
       pricesService.list({ page: 1, limit: 100 }),
       marketsService.list(),
+      predictionsService.models().catch(() => []),
     ])
-      .then(([cropResult, priceResult, marketResult]) => {
+      .then(([cropResult, priceResult, marketResult, trainedResult]) => {
         if (cancelled) return;
         const nextCrops = cropResult?.items || [];
         const nextPrices = priceResult?.items || [];
@@ -83,14 +85,37 @@ function PredictionPage() {
         setCrops(nextCrops);
         setPrices(nextPrices);
         setMarkets(nextMarkets);
-        if (nextCrops.length) setSelectedCrop(String(nextCrops[0].id));
-        if (nextMarkets.length) setSelectedMarket(String(nextMarkets[0].id));
+        setTrained(trainedResult || []);
         if (!nextCrops.length) setSetupError('Add at least one crop before generating a prediction.');
+        else if ((trainedResult || []).length && !nextCrops.some((item) => trainedResult.some((model) => String(model.crop_id) === String(item.id))))
+          setSetupError('No crop in the catalogue has a trained model yet.');
       })
       .catch((requestError) => { if (!cancelled) setSetupError(requestError.response?.data?.message || requestError.message || 'Unable to load prediction inputs.'); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, []);
+
+  // Only offer what can actually be predicted. With no model list (ML service
+  // down) fall back to everything rather than showing an empty form.
+  const cropOptions = useMemo(() => (trained.length
+    ? crops.filter((item) => trained.some((model) => String(model.crop_id) === String(item.id)))
+    : crops), [crops, trained]);
+
+  const marketOptions = useMemo(() => {
+    if (!trained.length) return markets;
+    const named = new Map(markets.map((item) => [String(item.id), item]));
+    return trained
+      .filter((model) => String(model.crop_id) === String(selectedCrop))
+      .map((model) => named.get(String(model.market_id)) || { id: model.market_id, name: `Market #${model.market_id}` });
+  }, [markets, trained, selectedCrop]);
+
+  useEffect(() => {
+    if (cropOptions.length && !cropOptions.some((item) => String(item.id) === String(selectedCrop))) setSelectedCrop(String(cropOptions[0].id));
+  }, [cropOptions, selectedCrop]);
+
+  useEffect(() => {
+    if (!marketOptions.some((item) => String(item.id) === String(selectedMarket))) setSelectedMarket(marketOptions.length ? String(marketOptions[0].id) : '');
+  }, [marketOptions, selectedMarket]);
 
   const crop = crops.find((item) => String(item.id) === String(selectedCrop));
   const market = markets.find((item) => String(item.id) === String(selectedMarket));
@@ -144,8 +169,8 @@ function PredictionPage() {
       <Paper component="form" onSubmit={generatePrediction} sx={{ p: { xs: 2, md: 3 }, border: '1px solid', borderColor: 'divider' }}>
         <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 2.5 }}><AutoGraphOutlinedIcon color="primary" /><Typography variant="h5" fontWeight={700} color="#173f35">Generate a forecast</Typography></Stack>
         <Grid container spacing={2} alignItems="flex-start">
-          <Grid size={{ xs: 12, md: 4 }}><FormControl fullWidth required disabled={!crops.length}><InputLabel id="prediction-crop-label">Crop</InputLabel><Select labelId="prediction-crop-label" label="Crop" value={selectedCrop} onChange={(event) => setSelectedCrop(event.target.value)}>{crops.map((item) => <MenuItem key={item.id} value={String(item.id)}>{cropLabel(item)}</MenuItem>)}</Select></FormControl></Grid>
-          <Grid size={{ xs: 12, md: 4 }}><FormControl fullWidth disabled={!markets.length}><InputLabel id="prediction-market-label">Market</InputLabel><Select labelId="prediction-market-label" label="Market (optional)" value={selectedMarket} onChange={(event) => setSelectedMarket(event.target.value)}><MenuItem value="">All supported markets</MenuItem>{markets.map((item) => <MenuItem key={item.id} value={String(item.id)}>{item.name || `Market #${item.id}`}</MenuItem>)}</Select></FormControl></Grid>
+          <Grid size={{ xs: 12, md: 4 }}><FormControl fullWidth required disabled={!cropOptions.length}><InputLabel id="prediction-crop-label">Crop</InputLabel><Select labelId="prediction-crop-label" label="Crop" value={selectedCrop} onChange={(event) => setSelectedCrop(event.target.value)}>{cropOptions.map((item) => <MenuItem key={item.id} value={String(item.id)}>{cropLabel(item)}</MenuItem>)}</Select></FormControl></Grid>
+          <Grid size={{ xs: 12, md: 4 }}><FormControl fullWidth disabled={!marketOptions.length}><InputLabel id="prediction-market-label">Market</InputLabel><Select labelId="prediction-market-label" label="Market" value={selectedMarket} onChange={(event) => setSelectedMarket(event.target.value)}>{marketOptions.map((item) => <MenuItem key={item.id} value={String(item.id)}>{item.name || `Market #${item.id}`}</MenuItem>)}</Select></FormControl></Grid>
           <Grid size={{ xs: 12, md: 4 }}><FormControl fullWidth required><InputLabel id="prediction-horizon-label">Forecast horizon</InputLabel><Select labelId="prediction-horizon-label" label="Forecast horizon" value={horizon} onChange={(event) => setHorizon(event.target.value)}><MenuItem value={7}>7 Days</MenuItem><MenuItem value={14}>14 Days</MenuItem><MenuItem value={30}>30 Days</MenuItem></Select></FormControl></Grid>
           <Grid size={12}><Button type="submit" variant="contained" size="large" disabled={processing || !selectedCrop} startIcon={processing ? <CircularProgress size={20} color="inherit" /> : <AutoGraphOutlinedIcon />} sx={{ minHeight: 50, textTransform: 'none', fontWeight: 700, borderRadius: 2 }}>{processing ? 'Analyzing historical market data...' : 'Generate Prediction'}</Button></Grid>
         </Grid>

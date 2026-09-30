@@ -23,6 +23,7 @@ import Typography from "@mui/material/Typography";
 import InsightsOutlinedIcon from "@mui/icons-material/InsightsOutlined";
 import ModelTrainingOutlinedIcon from "@mui/icons-material/ModelTrainingOutlined";
 import ScienceOutlinedIcon from "@mui/icons-material/ScienceOutlined";
+import UploadFileOutlinedIcon from "@mui/icons-material/UploadFileOutlined";
 import ActualVsPredictedChart from "../../components/charts/ActualVsPredictedChart";
 import ErrorByCropChart from "../../components/charts/ErrorByCropChart";
 import ForecastVsActualChart from "../../components/charts/ForecastVsActualChart";
@@ -63,6 +64,7 @@ function MlPerformance() {
   const [modelFilter, setModelFilter] = useState("all");
   const [periodFilter, setPeriodFilter] = useState("all");
 
+  const [csvFile, setCsvFile] = useState(null);
   const [training, setTraining] = useState(false);
   const [trainResult, setTrainResult] = useState(null);
   const [feedback, setFeedback] = useState({ open: false, severity: "success", message: "" });
@@ -73,7 +75,7 @@ function MlPerformance() {
     try {
       const [status, cropList, marketList] = await Promise.all([
         mlPerformanceService.getModelStatus(),
-        cropsService.list({ limit: 100 }).catch(() => ({ items: [] })),
+        cropsService.list({ limit: 200 }).catch(() => ({ items: [] })),
         marketsService.list().catch(() => []),
       ]);
       setModels(status.models || []);
@@ -88,10 +90,11 @@ function MlPerformance() {
   };
 
   const handleTrain = async () => {
-    if (!cropId || !marketId) return;
+    if (!cropId || !marketId || !csvFile) return;
     setTraining(true);
     try {
-      const { data: record, message } = await mlPerformanceService.trainModels({ cropId, marketId, horizon: 7 });
+      const csv = await csvFile.text();
+      const { data: record, message } = await mlPerformanceService.trainModels({ cropId, marketId, horizon: 7, csv });
       setTrainResult(record);
       setFeedback({ open: true, severity: record.training_status === "failed" ? "error" : record.deployed ? "success" : "info", message });
       await load();
@@ -133,7 +136,12 @@ function MlPerformance() {
     }
   }, [availablePairs, cropId, crops, markets]);
 
-  const cropName = (id) => crops.find((c) => c.id === id)?.name || `Crop ${id}`;
+  // "Name — Category" (category = variety), matching the Crops page's columns.
+  const cropLabel = (c) => (c.variety ? `${c.name} — ${c.variety}` : c.name);
+  const cropName = (id) => {
+    const crop = crops.find((c) => c.id === id);
+    return crop ? cropLabel(crop) : `Crop ${id}`;
+  };
   const marketName = (id) => markets.find((m) => m.id === id)?.name || `Market ${id}`;
 
   const modelsInScope = useMemo(
@@ -219,7 +227,11 @@ function MlPerformance() {
                 >
                   {crops.map((c) => (
                     <MenuItem key={c.id} value={c.id}>
-                      {c.name}
+                      {cropLabel(c)}
+                      {/* ID matches the per-crop CSV file prefix, e.g. 127-amla-seasonal.csv */}
+                      <Typography component="span" variant="caption" color="text.secondary" sx={{ ml: 1 }}>
+                        #{c.id}
+                      </Typography>
                     </MenuItem>
                   ))}
                 </Select>
@@ -257,10 +269,16 @@ function MlPerformance() {
                 </Select>
               </FormControl>
               <Box sx={{ flex: 1 }} />
+              <Button component="label" variant="outlined" startIcon={<UploadFileOutlinedIcon />} sx={{ textTransform: "none", fontWeight: 700, maxWidth: 260 }}>
+                <Box component="span" sx={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  {csvFile ? csvFile.name : "Upload price CSV"}
+                </Box>
+                <input hidden type="file" accept=".csv,text/csv" onChange={(e) => setCsvFile(e.target.files[0] || null)} />
+              </Button>
               <Button
                 variant="contained"
                 startIcon={training ? <CircularProgress size={16} color="inherit" /> : <ModelTrainingOutlinedIcon />}
-                disabled={!cropId || !marketId || training}
+                disabled={!cropId || !marketId || !csvFile || training}
                 onClick={handleTrain}
                 sx={{ textTransform: "none", fontWeight: 700, whiteSpace: "nowrap" }}
               >
@@ -268,7 +286,7 @@ function MlPerformance() {
               </Button>
             </Stack>
             <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1 }}>
-              Trains ARIMA, SARIMA and XGBoost for {cropName(cropId)} · {marketName(marketId)} from the current dataset, evaluates all three, and
+              Trains ARIMA, SARIMA and XGBoost for {cropName(cropId)} · {marketName(marketId)} from the uploaded CSV (columns: crop_id, market_id, price_date, min_price, max_price, modal_price), evaluates all three, and
               deploys the best one only if it beats the current production model. Manual operation — nothing here runs on a schedule. This can
               take a couple of minutes.
             </Typography>

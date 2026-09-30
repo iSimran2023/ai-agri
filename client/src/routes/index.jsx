@@ -7,7 +7,6 @@ import PredictionHistory from "../pages/prediction-history";
 import MarketTrends from "../pages/market-trends";
 import Trends from "../pages/trends";
 import Login from "../pages/auth/Login";
-import Register from "../pages/auth/Register";
 import Admin from "../pages/admin";
 import AdminUsers from "../pages/admin/users";
 import AdminRoles from "../pages/admin/roles";
@@ -42,7 +41,6 @@ const router = createBrowserRouter([
   { path: "/admin/ml-performance", element: withShell(<MlPerformance />, { role: "admin" }) },
   { path: "/profile", element: withShell(<Profile />) },
   { path: "/login", element: <Login /> },
-  { path: "/register", element: <Register /> },
   { path: "*", element: <NotFound /> },
 ]);
 

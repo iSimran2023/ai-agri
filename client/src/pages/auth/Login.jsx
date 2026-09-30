@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import Alert from '@mui/material/Alert';
 import AgricultureIcon from '@mui/icons-material/Agriculture';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
@@ -141,7 +141,7 @@ function Login() {
                 helperText={errors.email}
                 autoComplete="email"
                 autoFocus
-                InputProps={{ startAdornment: <InputAdornment position="start"><EmailOutlinedIcon color="action" /></InputAdornment> }}
+                slotProps={{ input: { startAdornment: <InputAdornment position="start"><EmailOutlinedIcon color="action" /></InputAdornment> } }}
               />
               <TextField
                 fullWidth
@@ -155,10 +155,10 @@ function Login() {
                 error={Boolean(errors.password)}
                 helperText={errors.password}
                 autoComplete="current-password"
-                InputProps={{
+                slotProps={{ input: {
                   startAdornment: <InputAdornment position="start"><LockOutlinedIcon color="action" /></InputAdornment>,
                   endAdornment: <InputAdornment position="end"><IconButton aria-label={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword((visible) => !visible)} edge="end">{showPassword ? <VisibilityOffIcon /> : <VisibilityIcon />}</IconButton></InputAdornment>,
-                }}
+                } }}
               />
               <FormControlLabel control={<Checkbox checked={form.rememberMe} onChange={updateField('rememberMe')} />} label="Remember me" sx={{ alignSelf: 'flex-start' }} />
               <Button type="submit" variant="contained" size="large" fullWidth disabled={loading} endIcon={!loading && <ArrowForwardIcon />} sx={{ minHeight: 52, borderRadius: 2, fontWeight: 700, textTransform: 'none', fontSize: '1rem' }}>
@@ -169,7 +169,7 @@ function Login() {
 
           <Divider sx={{ my: 4 }} />
           <Typography variant="body2" color="text.secondary" textAlign="center">
-            Need an account? <Box component={Link} to="/register" sx={{ color: 'primary.main', fontWeight: 700, textDecoration: 'none' }}>Create one</Box>
+            Need an account? Ask an administrator to create one for you.
           </Typography>
         </Paper>
       </Box>

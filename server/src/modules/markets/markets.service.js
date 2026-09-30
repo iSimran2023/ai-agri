@@ -40,8 +40,8 @@ const marketsService = {
     await marketsRepository.softDelete(id);
   },
 
-  listMarkets: async ({ page, limit, search }) => {
-    const { items, total } = await marketsRepository.list({ page, limit, search });
+  listMarkets: async ({ page, limit, search, status }) => {
+    const { items, total } = await marketsRepository.list({ page, limit, search, status });
     return {
       items,
       page,

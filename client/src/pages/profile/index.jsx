@@ -172,7 +172,7 @@ function Profile() {
               error={Boolean(passwordErrors.currentPassword)}
               helperText={passwordErrors.currentPassword}
               autoComplete="current-password"
-              InputProps={{ startAdornment: <InputAdornment position="start"><LockOutlinedIcon color="action" /></InputAdornment> }}
+              slotProps={{ input: { startAdornment: <InputAdornment position="start"><LockOutlinedIcon color="action" /></InputAdornment> } }}
             />
             <TextField
               fullWidth
@@ -183,7 +183,7 @@ function Profile() {
               error={Boolean(passwordErrors.newPassword)}
               helperText={passwordErrors.newPassword || 'At least 8 characters'}
               autoComplete="new-password"
-              InputProps={{ startAdornment: <InputAdornment position="start"><LockOutlinedIcon color="action" /></InputAdornment> }}
+              slotProps={{ input: { startAdornment: <InputAdornment position="start"><LockOutlinedIcon color="action" /></InputAdornment> } }}
             />
             <TextField
               fullWidth
@@ -194,10 +194,10 @@ function Profile() {
               error={Boolean(passwordErrors.confirmPassword)}
               helperText={passwordErrors.confirmPassword}
               autoComplete="new-password"
-              InputProps={{
+              slotProps={{ input: {
                 startAdornment: <InputAdornment position="start"><LockOutlinedIcon color="action" /></InputAdornment>,
                 endAdornment: <InputAdornment position="end"><IconButton aria-label={showPasswords ? 'Hide passwords' : 'Show passwords'} onClick={() => setShowPasswords((visible) => !visible)} edge="end">{showPasswords ? <VisibilityOffIcon /> : <VisibilityIcon />}</IconButton></InputAdornment>,
-              }}
+              } }}
             />
             <Button type="submit" variant="contained" disabled={passwordSaving} sx={{ alignSelf: 'flex-start', textTransform: 'none', fontWeight: 700, borderRadius: 2, px: 3 }}>
               {passwordSaving ? <CircularProgress size={22} color="inherit" /> : 'Update password'}

@@ -5,7 +5,7 @@ from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 from fastapi import APIRouter, HTTPException
 
 from app.core.config import settings
-from app.prediction.predictor import ModelNotFound, predict
+from app.prediction.predictor import ModelNotFound, list_models, predict
 from app.schemas.prediction import PredictionRequest, PredictionResponse
 
 logger = logging.getLogger(__name__)
@@ -57,3 +57,10 @@ def predict_price(payload: PredictionRequest):
 
     logger.info("predict ok in %.3fs: %s -> model=%s", time.perf_counter() - started, log_ctx, result["model_name"])
     return result
+
+
+@router.get("/models")
+def list_trained_models():
+    """Which (crop, market) pairs can actually be predicted, so a caller can
+    offer only those instead of discovering the gap as a 404."""
+    return list_models()

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
@@ -59,7 +59,9 @@ function Crops() {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const [page, setPage] = useState(0);
-  const [rowsPerPage, setRowsPerPage] = useState(8);
+  const [rowsPerPage, setRowsPerPage] = useState(20);
+  const [total, setTotal] = useState(null);
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [feedback, setFeedback] = useState({
     open: false,
     severity: "success",
@@ -68,11 +70,19 @@ function Crops() {
 
   const loadCrops = async (showRefresh = false) => {
     setError("");
-    if (showRefresh) setRefreshing(true);
+    // Full-table spinner only on first load; later fetches keep the table up.
+    if (showRefresh || total !== null) setRefreshing(true);
     else setLoading(true);
     try {
-      const result = await cropsService.list({ page: 1, limit: 100 });
+      const result = await cropsService.list({
+        page: page + 1,
+        limit: rowsPerPage,
+        search: debouncedSearch || undefined,
+        status: status === "all" ? undefined : status,
+      });
+      if (!result.items?.length && page > 0) return setPage(page - 1); // emptied the last page
       setCrops(result.items || []);
+      setTotal(result.total ?? 0);
     } catch (requestError) {
       setError(
         requestError.response?.data?.message ||
@@ -86,20 +96,26 @@ function Crops() {
   };
 
   useEffect(() => {
-    loadCrops();
-  }, []);
+    const timer = setTimeout(() => setDebouncedSearch(search.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [search]);
 
   useEffect(() => {
+    loadCrops();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page, rowsPerPage, debouncedSearch, status]);
+
+  // ?edit=<id> deep link: the crop may not be on the current page, so fetch it.
+  useEffect(() => {
     const editId = searchParams.get("edit");
-    if (!editId || !crops.length) return;
-    const crop = crops.find((item) => String(item.id) === editId);
-    if (crop) {
+    if (!editId) return;
+    setSearchParams({}, { replace: true });
+    cropsService.get(editId).then((crop) => {
       setSelectedCrop(crop);
       setDialogMode("edit");
       setDialogOpen(true);
-      setSearchParams({}, { replace: true });
-    }
-  }, [crops, searchParams, setSearchParams]);
+    }).catch(() => {});
+  }, [searchParams, setSearchParams]);
 
   const openCreate = () => {
     setSelectedCrop(null);
@@ -186,20 +202,6 @@ function Crops() {
     }
   };
 
-  const filteredCrops = useMemo(
-    () =>
-      crops.filter((crop) => {
-        const haystack =
-          `${crop.name} ${crop.variety || ""} ${crop.unit || ""}`.toLowerCase();
-        const active = Boolean(getValue(crop, "is_active", "isActive"));
-        return (
-          haystack.includes(search.toLowerCase()) &&
-          (status === "all" || (status === "active" ? active : !active))
-        );
-      }),
-    [crops, search, status],
-  );
-
   const initialValue = selectedCrop
     ? {
         name: selectedCrop.name || "",
@@ -211,6 +213,7 @@ function Crops() {
     : undefined;
 
   const columns = [
+    { key: "sno", label: "S.No", render: (_, rowNumber) => rowNumber },
     {
       key: "name",
       label: "Crop Name",
@@ -336,7 +339,7 @@ function Crops() {
 
       {error ? (
         <ErrorState message={error} onRetry={() => loadCrops()} />
-      ) : !loading && !crops.length ? (
+      ) : !loading && total === 0 && !debouncedSearch && status === "all" ? (
         <EmptyState
           icon={ForestOutlinedIcon}
           title="No crops added yet"
@@ -374,13 +377,13 @@ function Crops() {
               }}
               size="small"
               sx={{ flex: 1, minWidth: 220 }}
-              InputProps={{
+              slotProps={{ input: {
                 startAdornment: (
                   <InputAdornment position="start">
                     <SearchIcon fontSize="small" />
                   </InputAdornment>
                 ),
-              }}
+              } }}
             />
             <FormControl size="small" sx={{ minWidth: 150 }}>
               <InputLabel id="crop-status-label">Filter</InputLabel>
@@ -416,15 +419,14 @@ function Crops() {
           </Stack>
           <DataTable
             columns={columns}
-            rows={filteredCrops}
+            rows={crops}
             getRowId={(crop) => crop.id}
             loading={loading}
-            total={filteredCrops.length}
-            page={Math.min(
-              page,
-              Math.max(Math.ceil(filteredCrops.length / rowsPerPage) - 1, 0),
-            )}
+            serverSide
+            total={total ?? 0}
+            page={page}
             rowsPerPage={rowsPerPage}
+            rowsPerPageOptions={[20, 50, 100, 200]}
             onPageChange={(_, nextPage) => setPage(nextPage)}
             onRowsPerPageChange={(event) => {
               setRowsPerPage(Number(event.target.value));

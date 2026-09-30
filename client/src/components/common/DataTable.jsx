@@ -22,6 +22,8 @@ function DataTable({
   total = rows.length,
   onPageChange,
   onRowsPerPageChange,
+  rowsPerPageOptions = [8, 16, 32],
+  serverSide = false, // rows is already the current page
 }) {
   if (loading)
     return (
@@ -30,7 +32,7 @@ function DataTable({
       </Paper>
     );
 
-  const visibleRows = pagination
+  const visibleRows = pagination && !serverSide
     ? rows.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)
     : rows;
 
@@ -48,11 +50,11 @@ function DataTable({
             </TableRow>
           </TableHead>
           <TableBody>
-            {visibleRows.map((row) => (
+            {visibleRows.map((row, i) => (
               <TableRow hover key={getRowId(row)}>
                 {columns.map((column) => (
                   <TableCell key={column.key} align={column.align}>
-                    {column.render ? column.render(row) : row[column.key]}
+                    {column.render ? column.render(row, pagination ? page * rowsPerPage + i + 1 : i + 1) : row[column.key]}
                   </TableCell>
                 ))}
               </TableRow>
@@ -79,7 +81,7 @@ function DataTable({
           rowsPerPage={rowsPerPage}
           onPageChange={onPageChange}
           onRowsPerPageChange={onRowsPerPageChange}
-          rowsPerPageOptions={[8, 16, 32]}
+          rowsPerPageOptions={rowsPerPageOptions}
           labelRowsPerPage="Rows"
         />
       )}

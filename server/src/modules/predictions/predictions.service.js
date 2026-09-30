@@ -1,4 +1,5 @@
 const mlClient = require("../../integrations/mlClient");
+const mlServiceClient = require("../../integrations/mlService.client");
 const env = require("../../config/env");
 const AppError = require("../../utils/AppError");
 const { recommend } = require("../advisory/recommendation");
@@ -98,6 +99,11 @@ const predictionsService = {
     }
     return prediction;
   },
+
+  // Which (crop, market) pairs have a trained model. The UI drives its dropdowns
+  // off this so an untrained pair is never offerable in the first place.
+  listTrainedPairs: async () =>
+    (await mlServiceClient.get("/api/v1/models")).data,
 
   listHistory: async ({
     requestedBy,

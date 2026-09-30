@@ -14,6 +14,10 @@ import AgricultureIcon from '@mui/icons-material/Agriculture';
 import ReceiptLongIcon from '@mui/icons-material/ReceiptLong';
 import AssessmentOutlinedIcon from '@mui/icons-material/AssessmentOutlined';
 import ScienceOutlinedIcon from '@mui/icons-material/ScienceOutlined';
+import AutoGraphIcon from '@mui/icons-material/AutoGraph';
+import HistoryIcon from '@mui/icons-material/History';
+import ManageAccountsIcon from '@mui/icons-material/ManageAccounts';
+import VpnKeyIcon from '@mui/icons-material/VpnKey';
 import authService from '../../services/authService';
 
 export const drawerWidth = 240;
@@ -21,15 +25,15 @@ export const drawerWidth = 240;
 const navItems = [
   { label: 'Dashboard', path: '/dashboard', icon: DashboardIcon },
   { label: 'Crops', path: '/crops', icon: AgricultureIcon },
-  { label: 'Price Prediction', path: '/predictions', icon: TrendingUpIcon },
-  { label: 'Prediction History', path: '/predictions/history', icon: TrendingUpIcon },
+  { label: 'Price Prediction', path: '/predictions', icon: AutoGraphIcon },
+  { label: 'Prediction History', path: '/predictions/history', icon: HistoryIcon },
   { label: 'Market Management', path: '/markets', icon: StorefrontIcon },
   { label: 'Market Trends', path: '/trends', icon: TrendingUpIcon },
   { label: 'Price Records', path: '/prices', icon: ReceiptLongIcon },
   { label: 'Reports', path: '/reports', icon: AssessmentOutlinedIcon },
   { label: 'Admin', path: '/admin', icon: AdminPanelSettingsIcon, adminOnly: true },
-  { label: 'User Management', path: '/admin/users', icon: AdminPanelSettingsIcon, adminOnly: true },
-  { label: 'Roles & Permissions', path: '/admin/roles', icon: AdminPanelSettingsIcon, adminOnly: true },
+  { label: 'User Management', path: '/admin/users', icon: ManageAccountsIcon, adminOnly: true },
+  { label: 'Roles & Permissions', path: '/admin/roles', icon: VpnKeyIcon, adminOnly: true },
   { label: 'ML Model Performance', path: '/admin/ml-performance', icon: ScienceOutlinedIcon, adminOnly: true },
 ];
 

@@ -21,3 +21,10 @@ tests/
 *.test.tsx
 *_test.py
 test_*.py
+
+# logs and build output
+*.log
+dist/
+
+# local secrets — commit .env.example instead
+.env

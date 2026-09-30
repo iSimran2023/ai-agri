@@ -22,6 +22,17 @@ class ModelNotFound(Exception):
     pass
 
 
+def list_models(store=None):
+    """Every (crop_id, market_id) pair with a saved artifact of any algorithm,
+    read off the filenames (the same convention find_model globs on)."""
+    store = Path(store or settings.model_store_path)
+    pairs = set()
+    for path in store.glob("*_crop*_market*.joblib"):
+        crop, market = path.stem.split("_crop")[-1].split("_market")
+        pairs.add((int(crop), int(market)))
+    return [{"crop_id": c, "market_id": m} for c, m in sorted(pairs)]
+
+
 def find_model(crop_id, market_id=None, model_name=None, store=None):
     """Resolve crop (+ optional market, + optional algorithm) to one artifact path.
 

@@ -17,6 +17,11 @@ from app.preprocessing.pipeline import DATE, TARGET, preprocess
 from app.services.registry import get_model_class
 
 HORIZON = 7
+# Training bridges gaps up to a month (Kalimati's market-wide closures: 16 days
+# in Aug 2023, 28 in Sep 2025) so series reach back to 2023 instead of only
+# the stretch after the latest closure. Longer holes (off-season fruit) stay
+# holes. The 7-day holdout is always real prices, so metrics remain honest.
+TRAIN_MAX_GAP = 31
 
 
 def load_series(csv_path: str, crop_id: int, market_id: int, target: str = TARGET) -> pd.Series:
@@ -24,22 +29,19 @@ def load_series(csv_path: str, crop_id: int, market_id: int, target: str = TARGE
 
     preprocess() already fills gaps up to its interpolation limit and drops
     calendar dates it could not fill honestly (never fabricates across a long
-    hole). If any such hole remains for this crop/market, fail loudly instead
-    of silently interpolating across it — a forecast through fabricated
-    history is worse than an error asking for real data.
+    hole). If such a hole remains for this crop/market, train only on the
+    most recent unbroken stretch after it rather than interpolating across
+    it — a forecast through fabricated history is worse than less history.
+    Callers' minimum-length checks reject a stretch too short to use.
     """
-    df = preprocess(pd.read_csv(csv_path))
+    df = preprocess(pd.read_csv(csv_path), max_gap=TRAIN_MAX_GAP)
     df = df[(df.crop_id == crop_id) & (df.market_id == market_id)]
     if df.empty:
         raise ValueError(f"no rows for crop_id={crop_id} market_id={market_id}")
     freq = df["freq"].iloc[0] if "freq" in df else "D"
     s = df.set_index(DATE)[target].asfreq(freq)
     if s.isna().any():
-        gap_dates = [str(d.date()) for d in s[s.isna()].index]
-        raise ValueError(
-            f"crop_id={crop_id} market_id={market_id} has unfillable gaps at {gap_dates}; "
-            "supply real data for these dates rather than forecasting through a hole"
-        )
+        s = s[s.index > s[s.isna()].index.max()]
     return s
 
 
