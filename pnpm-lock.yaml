@@ -54,6 +54,8 @@ importers:
         specifier: ^8.1.1
         version: 8.2.2(@types/node@26.5.0)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.0)
 
+  ml-service: {}
+
   server:
     dependencies:
       '@prisma/client':

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import FormControl from "@mui/material/FormControl";
@@ -269,6 +269,38 @@ function Trends() {
       )
       .finally(() => setLoading(false));
   }, []);
+
+  // The initial load is the newest 100 rows across every crop (~3 days each),
+  // too short for a trend. Pull each charted crop's own recent history.
+  const loadedCrops = useRef(new Set());
+  useEffect(() => {
+    const missing = [selectedCrop, ...comparisonCrops].filter(
+      (id) => id && !loadedCrops.current.has(id),
+    );
+    missing.forEach((id) => loadedCrops.current.add(id));
+    if (!missing.length) return;
+    Promise.all(
+      missing.map((cropId) =>
+        pricesService.list({ page: 1, limit: 100, cropId }),
+      ),
+    )
+      .then((results) =>
+        setPrices((current) => {
+          const byId = new Map(current.map((price) => [price.id, price]));
+          results.forEach((result) =>
+            (result.items || []).forEach((price) => byId.set(price.id, price)),
+          );
+          return [...byId.values()];
+        }),
+      )
+      .catch((requestError) =>
+        setError(
+          requestError.response?.data?.message ||
+            requestError.message ||
+            "Unable to load price history.",
+        ),
+      );
+  }, [selectedCrop, comparisonCrops]);
 
   const cropName = useMemo(
     () =>

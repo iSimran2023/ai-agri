@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import Alert from "@mui/material/Alert";
+import Tooltip from "@mui/material/Tooltip";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import FormControl from "@mui/material/FormControl";
@@ -20,7 +20,6 @@ import Typography from "@mui/material/Typography";
 import TextField from '@mui/material/TextField';
 import AssessmentOutlinedIcon from "@mui/icons-material/AssessmentOutlined";
 import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
-import PictureAsPdfOutlinedIcon from "@mui/icons-material/PictureAsPdfOutlined";
 import PrintOutlinedIcon from "@mui/icons-material/PrintOutlined";
 import ShowChartIcon from "@mui/icons-material/ShowChart";
 import { LineChart } from "@mui/x-charts/LineChart";
@@ -391,9 +390,8 @@ function Reports() {
       >
         <Stack
           direction={{ xs: "column", md: "row" }}
-          justifyContent="space-between"
           gap={2}
-          sx={{ mb: 2 }}
+          sx={{ mb: 2, justifyContent: "space-between", alignItems: "flex-start" }}
         >
           <Box>
             <Typography
@@ -414,15 +412,11 @@ function Reports() {
                 : ""}
             </Typography>
           </Box>
-          <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
-            <Button
-              onClick={() => window.print()}
-              variant="outlined"
-              startIcon={<PictureAsPdfOutlinedIcon />}
-              sx={{ textTransform: "none" }}
-            >
-              Export PDF
-            </Button>
+          <Stack
+            direction="row"
+            spacing={1}
+            sx={{ flexShrink: 0 }}
+          >
             <Button
               onClick={exportCsv}
               variant="outlined"
@@ -431,20 +425,18 @@ function Reports() {
             >
               Export CSV
             </Button>
-            <Button
-              onClick={() => window.print()}
-              variant="contained"
-              startIcon={<PrintOutlinedIcon />}
-              sx={{ textTransform: "none" }}
-            >
-              Print
-            </Button>
+            <Tooltip title="Opens the print dialog. Choose “Save as PDF” to download a PDF.">
+              <Button
+                onClick={() => window.print()}
+                variant="contained"
+                startIcon={<PrintOutlinedIcon />}
+                sx={{ textTransform: "none" }}
+              >
+                Print / Save PDF
+              </Button>
+            </Tooltip>
           </Stack>
         </Stack>
-        <Alert severity="info" sx={{ mb: 2 }}>
-          PDF export uses the browser print dialog. Choose “Save as PDF” to
-          create a PDF without adding a new dependency.
-        </Alert>
         <Grid container spacing={2} sx={{ mb: 3 }}>
           <Grid size={{ xs: 6, md: 3 }}>
             <Paper variant="outlined" sx={{ p: 2 }}>
