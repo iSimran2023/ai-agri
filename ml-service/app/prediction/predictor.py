@@ -6,6 +6,7 @@ without retraining:
 - current: "model_name" + "model" is a BaseForecastModel instance with .forecast().
 """
 
+from datetime import date
 from functools import lru_cache
 from pathlib import Path
 
@@ -51,6 +52,9 @@ def find_model(crop_id, market_id=None, model_name=None, store=None):
     if not matches:
         raise ModelNotFound(f"no trained model for crop_id={crop_id}")
     if len(matches) > 1:
+        markets = {p.stem.split("_market")[1] for p in matches}
+        if market_id is None and len(markets) == 1:  # one market trained, so it isn't ambiguous
+            market_id = int(markets.pop())
         if model_name is None and market_id is not None:
             selection = load_selection(crop_id, market_id, store)
             if selection:
@@ -81,8 +85,14 @@ def predict(crop_id, market_id=None, horizon=HORIZON, model_name=None, store=Non
     if "volatility_pct" not in art:  # trained before volatility shipped
         raise ModelNotFound(f"model for crop_id={crop_id} is stale, retrain it")
 
+    # Data ends at art["last_date"], but "7 days ahead" means from today, not
+    # from the last observation — forecast through the gap and keep only the
+    # requested window, so the series always starts tomorrow.
+    gap = max(0, (date.today() - date.fromisoformat(art["last_date"])).days)
+    steps = horizon + gap
+
     if "model_name" in art:  # current artifact format — model implements BaseForecastModel
-        f = art["model"].forecast(horizon)
+        f = art["model"].forecast(steps).iloc[-horizon:]
         predicted = float(f["predicted_price"].iloc[-1])
         lower, upper = float(f["lower"].iloc[-1]), float(f["upper"].iloc[-1])
         forecast_date = str(f.index[-1].date())
@@ -91,14 +101,14 @@ def predict(crop_id, market_id=None, horizon=HORIZON, model_name=None, store=Non
             for d, p, lo, hi in zip(f.index, f["predicted_price"], f["lower"], f["upper"])
         ]
     else:  # legacy pre-refactor ARIMA artifact — raw statsmodels results object
-        f = art["model"].get_forecast(horizon)
-        predicted = float(f.predicted_mean.iloc[-1])
-        lower, upper = (float(x) for x in f.conf_int().iloc[-1])
-        forecast_date = str(f.predicted_mean.index[-1].date())
-        ci = f.conf_int()
+        f = art["model"].get_forecast(steps)
+        mean, ci = f.predicted_mean.iloc[-horizon:], f.conf_int().iloc[-horizon:]
+        predicted = float(mean.iloc[-1])
+        lower, upper = (float(x) for x in ci.iloc[-1])
+        forecast_date = str(mean.index[-1].date())
         forecast_series = [
             {"date": str(d.date()), "predicted_price": round(float(p), 2), "lower": round(float(lo), 2), "upper": round(float(hi), 2)}
-            for d, p, (lo, hi) in zip(f.predicted_mean.index, f.predicted_mean, ci.values)
+            for d, p, (lo, hi) in zip(mean.index, mean, ci.values)
         ]
     current = art["last_price"]
 

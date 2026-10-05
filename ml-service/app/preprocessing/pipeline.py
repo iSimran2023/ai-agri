@@ -36,6 +36,16 @@ def infer_freq(dates: pd.Series) -> str:
     return "W" if median_days >= 6 else "D"
 
 
+def _fill_short_gaps(s: pd.Series, max_gap: int) -> pd.Series:
+    """Time-interpolate runs of up to max_gap missing values; leave longer runs
+    entirely empty. pandas' interpolate(limit=N) alone would still fill the
+    first N days of a long gap, fabricating prices into the edge of a hole."""
+    na = s.isna()
+    run_len = na.groupby((~na).cumsum()).transform("sum")  # length of the gap each NaN sits in
+    filled = s.interpolate("time", limit_area="inside")
+    return filled.where(~na | (run_len <= max_gap))
+
+
 def preprocess(df, iqr_k=3.0, max_gap=7):
     missing = {DATE, TARGET, *KEYS} - set(df.columns)
     if missing:
@@ -77,7 +87,7 @@ def preprocess(df, iqr_k=3.0, max_gap=7):
                 g["is_outlier"] = (g[col] < lo) | (g[col] > hi)
             g[col] = g[col].clip(lo, hi)
 
-        g[cols] = g[cols].interpolate("time", limit=max_gap, limit_area="inside")
+        g[cols] = g[cols].apply(_fill_short_gaps, max_gap=max_gap)
         g = g.dropna(subset=[TARGET])  # gaps longer than max_gap stay holes, not fiction — never fabricated
 
         # per-series z-score: crops/markets live on different price scales

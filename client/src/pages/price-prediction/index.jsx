@@ -15,12 +15,6 @@ import Paper from '@mui/material/Paper';
 import Select from '@mui/material/Select';
 import Skeleton from '@mui/material/Skeleton';
 import Stack from '@mui/material/Stack';
-import Table from '@mui/material/Table';
-import TableBody from '@mui/material/TableBody';
-import TableCell from '@mui/material/TableCell';
-import TableContainer from '@mui/material/TableContainer';
-import TableHead from '@mui/material/TableHead';
-import TableRow from '@mui/material/TableRow';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import AutoGraphOutlinedIcon from '@mui/icons-material/AutoGraphOutlined';
@@ -28,7 +22,6 @@ import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import AssessmentOutlinedIcon from '@mui/icons-material/AssessmentOutlined';
 import HistoryOutlinedIcon from '@mui/icons-material/HistoryOutlined';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
-import PriceChangeOutlinedIcon from '@mui/icons-material/PriceChangeOutlined';
 import RecommendOutlinedIcon from '@mui/icons-material/RecommendOutlined';
 import TrendingDownIcon from '@mui/icons-material/TrendingDown';
 import TrendingFlatIcon from '@mui/icons-material/TrendingFlat';
@@ -40,7 +33,6 @@ import pricesService from '../../services/pricesService';
 
 const getValue = (row, snake, camel = snake) => row?.[camel] ?? row?.[snake];
 const formatPrice = (value) => value === null || value === undefined ? '-' : `Rs. ${Number(value).toFixed(2)}`;
-const formatDate = (value) => value ? new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(value)) : '-';
 const cropLabel = (crop) => crop?.variety ? `${crop.name} (${crop.variety})` : crop?.name || 'Unknown crop';
 const trendLabel = { up: 'Increasing', down: 'Decreasing', stable: 'Stable' };
 
@@ -51,7 +43,6 @@ function TrendChip({ trend }) {
 
 function PredictionPage() {
   const [crops, setCrops] = useState([]);
-  const [prices, setPrices] = useState([]);
   const [markets, setMarkets] = useState([]);
   const [trained, setTrained] = useState([]);
   const [selectedCrop, setSelectedCrop] = useState('');
@@ -70,7 +61,7 @@ function PredictionPage() {
       cropsService.list({ page: 1, limit: 200 }),
       pricesService.list({ page: 1, limit: 100 }),
       marketsService.list(),
-      predictionsService.models().catch(() => []),
+      predictionsService.models(),
     ])
       .then(([cropResult, priceResult, marketResult, trainedResult]) => {
         if (cancelled) return;
@@ -83,11 +74,10 @@ function PredictionPage() {
         });
         const nextMarkets = [...knownMarkets.values()].sort((a, b) => a.name.localeCompare(b.name));
         setCrops(nextCrops);
-        setPrices(nextPrices);
         setMarkets(nextMarkets);
         setTrained(trainedResult || []);
         if (!nextCrops.length) setSetupError('Add at least one crop before generating a prediction.');
-        else if ((trainedResult || []).length && !nextCrops.some((item) => trainedResult.some((model) => String(model.crop_id) === String(item.id))))
+        else if (!nextCrops.some((item) => trainedResult.some((model) => String(model.crop_id) === String(item.id))))
           setSetupError('No crop in the catalogue has a trained model yet.');
       })
       .catch((requestError) => { if (!cancelled) setSetupError(requestError.response?.data?.message || requestError.message || 'Unable to load prediction inputs.'); })
@@ -95,14 +85,10 @@ function PredictionPage() {
     return () => { cancelled = true; };
   }, []);
 
-  // Only offer what can actually be predicted. With no model list (ML service
-  // down) fall back to everything rather than showing an empty form.
-  const cropOptions = useMemo(() => (trained.length
-    ? crops.filter((item) => trained.some((model) => String(model.crop_id) === String(item.id)))
-    : crops), [crops, trained]);
+  // Only offer what can actually be predicted: crops with a trained model.
+  const cropOptions = useMemo(() => crops.filter((item) => trained.some((model) => String(model.crop_id) === String(item.id))), [crops, trained]);
 
   const marketOptions = useMemo(() => {
-    if (!trained.length) return markets;
     const named = new Map(markets.map((item) => [String(item.id), item]));
     return trained
       .filter((model) => String(model.crop_id) === String(selectedCrop))
@@ -119,16 +105,6 @@ function PredictionPage() {
 
   const crop = crops.find((item) => String(item.id) === String(selectedCrop));
   const market = markets.find((item) => String(item.id) === String(selectedMarket));
-  const historicalPrices = useMemo(() => prices
-    .filter((price) => String(getValue(price, 'crop_id')) === String(selectedCrop) && (!selectedMarket || String(getValue(price, 'market_id')) === String(selectedMarket)))
-    .sort((a, b) => new Date(getValue(a, 'price_date')) - new Date(getValue(b, 'price_date'))), [prices, selectedCrop, selectedMarket]);
-
-  const historicalPoints = historicalPrices.map((price) => ({ date: getValue(price, 'price_date'), value: Number(getValue(price, 'modal_price')) }));
-  const forecastValue = prediction?.predicted_price;
-  const chartPoints = forecastValue === undefined ? historicalPoints : [...historicalPoints, { date: prediction.forecast_date, value: Number(forecastValue), forecast: true }];
-  const maxValue = Math.max(...chartPoints.map((point) => point.value), 0);
-  const minValue = Math.min(...chartPoints.map((point) => point.value), 0);
-  const chartRange = Math.max(maxValue - minValue, 1);
   const recommendation = advice?.action || 'MONITOR';
 
   const generatePrediction = async (event) => {
@@ -186,15 +162,8 @@ function PredictionPage() {
           </Grid>
         </Paper>
 
-        <Paper sx={{ p: { xs: 2, md: 3 }, border: '1px solid', borderColor: 'divider' }}>
-          <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 2 }}><PriceChangeOutlinedIcon color="primary" /><Typography variant="h5" fontWeight={700} color="#173f35">Forecast Visualization</Typography></Stack>
-          {chartPoints.length ? <Box sx={{ overflowX: 'auto' }}><Box sx={{ minWidth: 620, height: 330, position: 'relative', px: 2, py: 2 }}><Box sx={{ position: 'absolute', inset: '20px 24px 55px', display: 'flex', alignItems: 'stretch', gap: 1, borderBottom: '1px solid', borderLeft: '1px solid', borderColor: 'divider' }}>{chartPoints.map((point, index) => <Box key={`${point.date}-${index}`} sx={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', alignItems: 'center', minWidth: 24 }}><Tooltip title={`${formatDate(point.date)}: ${formatPrice(point.value)}`}><Box sx={{ width: point.forecast ? 16 : 10, height: `${Math.max(((point.value - minValue) / chartRange) * 100, 4)}%`, bgcolor: point.forecast ? '#f9a825' : '#2e7d32', borderRadius: '4px 4px 0 0', transition: 'height .3s ease' }} /></Tooltip><Typography variant="caption" sx={{ position: 'absolute', bottom: -28, transform: 'rotate(-35deg)', transformOrigin: 'top right', whiteSpace: 'nowrap', fontSize: 10 }}>{formatDate(point.date)}</Typography></Box>)}</Box><Stack direction="row" spacing={2} sx={{ position: 'absolute', bottom: 5, left: 20 }}><Typography variant="caption"><Box component="span" sx={{ display: 'inline-block', width: 10, height: 10, bgcolor: '#2e7d32', mr: .5 }} />Historical</Typography><Typography variant="caption"><Box component="span" sx={{ display: 'inline-block', width: 10, height: 10, bgcolor: '#f9a825', mr: .5 }} />Forecast</Typography></Stack></Box></Box> : <Typography color="text.secondary">No historical records are available for this crop and market selection.</Typography>}
-          <Alert severity="info" sx={{ mt: 1 }}>Forecast interval is not provided by the current ML response, so lower and upper bounds are unavailable.</Alert>
-        </Paper>
-
         <Grid container spacing={3}>
-          <Grid size={{ xs: 12, md: 7 }}><Paper sx={{ p: { xs: 2, md: 3 }, height: '100%', border: '1px solid', borderColor: 'divider' }}><Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 2 }}><RecommendOutlinedIcon color="primary" /><Typography variant="h5" fontWeight={700} color="#173f35">Prediction Explanation</Typography></Stack><Typography color="text.secondary" sx={{ lineHeight: 1.8 }}>{advice?.reason || `The model forecasts ${formatPrice(prediction.predicted_price)} from a current price of ${formatPrice(prediction.current_price)}. The expected change is ${Number(prediction.change_pct).toFixed(1)}%, with ${(Number(prediction.confidence) * 100).toFixed(0)}% confidence and ${Number(prediction.volatility_pct).toFixed(1)}% observed volatility. The system recommendation is ${recommendation}.`}</Typography></Paper></Grid>
-          <Grid size={{ xs: 12, md: 5 }}><Paper sx={{ p: { xs: 2, md: 3 }, height: '100%', border: '1px solid', borderColor: 'divider' }}><Typography variant="h5" fontWeight={700} color="#173f35" sx={{ mb: 2 }}>Forecast Details</Typography><TableContainer><Table size="small"><TableHead><TableRow><TableCell>Date</TableCell><TableCell align="right">Predicted Price</TableCell><TableCell align="right">Lower Bound</TableCell><TableCell align="right">Upper Bound</TableCell></TableRow></TableHead><TableBody><TableRow><TableCell>{formatDate(prediction.forecast_date)}</TableCell><TableCell align="right">{formatPrice(prediction.predicted_price)}</TableCell><TableCell align="right">-</TableCell><TableCell align="right">-</TableCell></TableRow></TableBody></Table></TableContainer></Paper></Grid>
+          <Grid size={12}><Paper sx={{ p: { xs: 2, md: 3 }, height: '100%', border: '1px solid', borderColor: 'divider' }}><Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 2 }}><RecommendOutlinedIcon color="primary" /><Typography variant="h5" fontWeight={700} color="#173f35">Prediction Explanation</Typography></Stack><Typography color="text.secondary" sx={{ lineHeight: 1.8 }}>{advice?.reason || `The model forecasts ${formatPrice(prediction.predicted_price)} from a current price of ${formatPrice(prediction.current_price)}. The expected change is ${Number(prediction.change_pct).toFixed(1)}%, with ${(Number(prediction.confidence) * 100).toFixed(0)}% confidence and ${Number(prediction.volatility_pct).toFixed(1)}% observed volatility. The system recommendation is ${recommendation}.`}</Typography></Paper></Grid>
         </Grid>
       </>}
 

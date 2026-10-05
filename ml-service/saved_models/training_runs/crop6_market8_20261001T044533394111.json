@@ -1,0 +1,41 @@
+{
+  "run_id": "crop6_market8_20261001T044533394111",
+  "training_date": "2026-10-01T04:45:33.394111+00:00",
+  "crop_id": 6,
+  "market_id": 8,
+  "dataset_period": [
+    "2023-05-16",
+    "2026-09-28"
+  ],
+  "models_trained": [
+    "arima",
+    "sarima",
+    "xgboost"
+  ],
+  "evaluation_metrics": {
+    "arima": {
+      "mae": 19.209921781765022,
+      "rmse": 19.45706588711257,
+      "mape": 5.957834573171,
+      "holdout_days": 7
+    },
+    "sarima": {
+      "mae": 19.32929681664507,
+      "rmse": 19.568964191015507,
+      "mape": 5.994610481203,
+      "holdout_days": 7
+    },
+    "xgboost": {
+      "mae": 11.980538504464286,
+      "rmse": 12.83246947176019,
+      "mape": 3.726701901614011,
+      "holdout_days": 7
+    }
+  },
+  "selected_model": "xgboost",
+  "model_version": "2026-10-01T04:45:54.417245+00:00",
+  "deployed": true,
+  "previous_production_model": null,
+  "training_status": "success",
+  "errors": []
+}
